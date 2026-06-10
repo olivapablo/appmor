@@ -809,12 +809,14 @@
           </div>
         </div>
         
-        <div class="section-title">Servicio IA (Protegido)</div>
+        <div class="section-title">Servicio IA</div>
         <div class="card">
-          <div class="form-group" style="margin-bottom:0; position:relative;">
-            <label style="display:flex; align-items:center; gap:6px;">API Key de Groq <span style="color:var(--accent); font-size:11px; display:inline-flex; align-items:center; gap:2px;"><i class="ti ti-lock"></i> Bloqueado</span></label>
-            <input type="password" id="cfgGroqKey" disabled readonly style="opacity: 0.6; cursor: not-allowed; padding-left: 38px;">
-            <i class="ti ti-shield-lock" style="position:absolute; left:12px; bottom:14px; color:var(--accent); font-size:18px;"></i>
+          <div class="settings-row" style="border-bottom:none;padding-bottom:0;padding-top:0">
+            <div style="flex:1">
+              <div class="settings-label">API Key de Groq</div>
+              <div class="settings-sub" id="cfgGroqKeyDisplay">No configurada</div>
+            </div>
+            <span class="settings-action" onclick="editConfig('groqKey')"><i class="ti ti-edit"></i></span>
           </div>
         </div>
         
@@ -1022,26 +1024,19 @@ document.addEventListener('DOMContentLoaded', () => {
     setState(s);
   }
   let initialized = localStorage.getItem('appInitialized');
-  if (!initialized) {
-    setEmpleados([
-      { id: 'e1', nombre: 'Matías', rol: 'Repositor', color: 0 },
-      { id: 'e2', nombre: 'Agustín Flores', rol: 'Repositor', color: 1 },
-      { id: 'e3', nombre: 'Facundo', rol: 'Repositor', color: 2 },
-      { id: 'e4', nombre: 'Luciano', rol: 'Repositor', color: 3 },
-    ]);
+  let migrated = localStorage.getItem('appMigrationCleanDefaultEmployees');
+  if (!initialized || migrated !== 'true') {
+    setEmpleados([]);
     localStorage.setItem('appInitialized', 'true');
+    localStorage.setItem('appMigrationCleanDefaultEmployees', 'true');
   }
   
   // Set up touch gestures
   setupSwipeGestures();
   setupModalDismissGestures();
   
-  // Clear any previously autosaved xAI / Gemini key to let user enter their Groq key
+  // Load configurations
   let c = getConfig();
-  if (c.groqKey.startsWith('xai-') || c.groqKey.startsWith('AQ') || c.groqKey === 'xai-e6rKVhyPaEWv87aVcuBmwbTpALITxTWq6CiRx5ynwMVjc6mnVh9kFh9pKuAc5KCNmgxL4C4f1M43dYZp') {
-    c.groqKey = '';
-    setConfig(c);
-  }
 
   renderAll();
   updateTopbarFecha();
@@ -1712,7 +1707,10 @@ function renderConfig() {
   document.getElementById('cfgLocalDisplay').textContent = c.local;
   document.getElementById('cfgEncargadaDisplay').textContent = c.encargada;
   // Mask the API Key completely for security and censorship
-  document.getElementById('cfgGroqKey').value = c.groqKey ? '••••••••••••••••••••••••' : '';
+  const keyDisplay = document.getElementById('cfgGroqKeyDisplay');
+  if (keyDisplay) {
+    keyDisplay.textContent = c.groqKey ? '••••••••' + c.groqKey.slice(-4) : 'No configurada';
+  }
   
   // Render active theme status in display
   const theme = localStorage.getItem('appTheme') || 'dark';
@@ -1753,11 +1751,19 @@ function applyTheme(theme) {
 
 function editConfig(key) {
   const c = getConfig();
-  const labels = { local: 'Nombre del local', encargada: 'Encargada de turno' };
+  const labels = { local: 'Nombre del local', encargada: 'Encargada de turno', groqKey: 'API Key de Groq' };
   document.getElementById('modalConfigTitle').textContent = `Editar ${labels[key].toLowerCase()}`;
   document.getElementById('modalConfigLabel').textContent = labels[key];
   document.getElementById('modalConfigInput').value = c[key] || '';
   document.getElementById('modalConfigKey').value = key;
+  
+  const input = document.getElementById('modalConfigInput');
+  if (key === 'groqKey') {
+    input.type = 'password';
+  } else {
+    input.type = 'text';
+  }
+  
   document.getElementById('modalConfig').classList.add('open');
   setTimeout(() => document.getElementById('modalConfigInput').select(), 300);
 }
