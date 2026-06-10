@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#070814">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Gestión de Turno</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #070814; /* Velvet Midnight Indigo */
+    --bg-gradient: radial-gradient(circle at top, #141835 0%, #070814 100%);
+    --bg-card: rgba(18, 22, 47, 0.6);
+    --bg-card-hover: rgba(26, 32, 68, 0.75);
+    --bg-input: rgba(10, 12, 27, 0.85);
+    --accent: #e5c158; /* Champagne Gold */
+    --accent-glow: rgba(229, 193, 88, 0.25);
+    --text-primary: #ffffff;
+    --text-secondary: #94a3b8; /* Elegant slate gray */
+    --text-muted: #dfc584;
+    --border: rgba(229, 193, 88, 0.14);
+    --border-focus: rgba(229, 193, 88, 0.6);
+    --green: #10b981; /* Emerald mint */
+    --green-soft: rgba(16, 185, 129, 0.15);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.15);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.15);
+    --radius: 20px;
+    --radius-sm: 12px;
+    --radius-pill: 99px;
+  }
+
+  * { 
+    box-sizing: border-box; 
+    margin: 0; 
+    padding: 0; 
+    -webkit-tap-highlight-color: transparent; 
+    font-family: 'Plus Jakarta Sans', sans-serif;
+  }
+
+  body { 
+    background: var(--bg);
+    background-image: var(--bg-gradient);
+    background-attachment: fixed;
+    color: var(--text-primary); 
+    min-height: 100dvh; 
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* APP SHELL CONTAINER */
+  .app-container {
+    max-width: 480px;
+    margin: 0 auto;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background: rgba(7, 8, 20, 0.4);
+    backdrop-filter: blur(10px);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  /* TOP BAR */
+  .topbar { 
+    padding: 18px 20px; 
+    display: flex; 
+    align-items: center; 
+    gap: 12px; 
+    z-index: 50; 
+    background: rgba(7, 8, 20, 0.75);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+  }
+  .topbar-title { 
+    flex: 1; 
+    font-size: 18px; 
+    font-weight: 700; 
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+  .topbar-sub { 
+    font-size: 12px; 
+    color: var(--text-secondary); 
+    font-weight: 500; 
+    margin-top: 1px;
+  }
+  .topbar-action { 
+    background: rgba(229, 193, 88, 0.08); 
+    border: 1px solid var(--border); 
+    color: var(--accent); 
+    cursor: pointer; 
+    font-size: 20px; 
+    padding: 8px; 
+    border-radius: 50%;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .topbar-action:active {
+    transform: scale(0.92);
+    background: rgba(229, 193, 88, 0.2);
+  }
+
+  /* STATUS BAR */
+  .status-bar { 
+    display: flex; 
+    gap: 8px; 
+    padding: 12px 20px; 
+    background: rgba(10, 12, 28, 0.5); 
+    border-bottom: 1px solid var(--border); 
+    overflow-x: auto; 
+    scrollbar-width: none; 
+  }
+  .status-bar::-webkit-scrollbar { display: none; }
+  .status-chip { 
+    display: flex; 
+    align-items: center; 
+    gap: 6px; 
+    padding: 6px 12px; 
+    background: var(--bg-card); 
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill); 
+    font-size: 11px; 
+    font-weight: 600;
+    color: var(--text-secondary); 
+    white-space: nowrap; 
+    flex-shrink: 0; 
+  }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #e5c158; box-shadow: 0 0 6px #e5c158; }
+
+  /* MAIN VIEWPORT (SLIDER) */
+  .viewport {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    width: 100%;
+  }
+
+  .pages-slider {
+    display: flex;
+    height: 100%;
+    width: 400%; /* 4 tabs: turno, cierre, historial, config */
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform;
+  }
+
+  .page-slide {
+    width: 25%;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 16px 20px 24px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .page-slide::-webkit-scrollbar { display: none; }
+
+  /* SUBPAGES (Push and Pop Detail Views) */
+  .subpage {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    background-image: var(--bg-gradient);
+    z-index: 150;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    will-change: transform;
+  }
+  .subpage.active {
+    transform: translateX(0);
+  }
+  .subpage-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+  }
+
+  /* SECTION LABELS */
+  .section-title { 
+    font-size: 11px; 
+    font-weight: 700; 
+    color: var(--accent); 
+    text-transform: uppercase; 
+    letter-spacing: 0.12em; 
+    margin: 18px 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* PREMIUM CARDS */
+  .card { 
+    background: var(--bg-card); 
+    border: 1px solid var(--border); 
+    border-radius: var(--radius); 
+    padding: 16px; 
+    margin-bottom: 14px; 
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+    backdrop-filter: blur(8px);
+    transition: transform 0.2s ease, background-color 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .card:active {
+    transform: scale(0.99);
+  }
+
+  /* SWIPEABLE CARD CONTAINER */
+  .swipe-item-wrapper {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+  }
+  .swipe-background-actions {
+    position: absolute;
+    inset: 0;
+    background: var(--red-soft);
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding-right: 24px;
+    border-radius: var(--radius);
+    z-index: 1;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .swipe-background-actions i {
+    color: var(--red);
+    font-size: 24px;
+  }
+  .swipe-card-content {
+    position: relative;
+    z-index: 2;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .avatar { 
+    width: 44px; 
+    height: 44px; 
+    border-radius: 50%; 
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    font-weight: 700; 
+    font-size: 15px; 
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+  
+  /* AVATAR COLOR PALETTE - High Premium Look */
+  .avatar-1 { background: linear-gradient(135deg, #e5c158 0%, #b8952b 100%); color: #070814; }
+  .avatar-2 { background: linear-gradient(135deg, #4f46e5 0%, #312e81 100%); color: #ffffff; }
+  .avatar-3 { background: linear-gradient(135deg, #10b981 0%, #064e3b 100%); color: #ffffff; }
+  .avatar-4 { background: linear-gradient(135deg, #ec4899 0%, #9d174d 100%); color: #ffffff; }
+  .avatar-5 { background: linear-gradient(135deg, #8b5cf6 0%, #4c1d95 100%); color: #ffffff; }
+
+  .card-name { font-size: 16px; font-weight: 600; color: var(--text-primary); }
+  .card-role { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+  .card-actions { display: flex; gap: 8px; margin-left: auto; }
+  
+  .icon-btn { 
+    background: rgba(229, 193, 88, 0.06); 
+    border: 1px solid var(--border); 
+    cursor: pointer; 
+    font-size: 18px; 
+    width: 32px;
+    height: 32px;
+    border-radius: 50%; 
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s; 
+    color: var(--text-secondary); 
+  }
+  .icon-btn:active { transform: scale(0.88); background: rgba(229, 193, 88, 0.18); }
+  .icon-btn.danger { color: var(--red); background: var(--red-soft); }
+  .icon-btn.danger:active { background: rgba(153, 27, 27, 0.25); }
+
+  /* TAGS */
+  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: var(--radius-pill); font-size: 11px; font-weight: 600; }
+  .tag-green { background: var(--green-soft); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.2); }
+  .tag-red { background: var(--red-soft); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.2); }
+  .tag-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.2); }
+  .tag-purple { background: rgba(229, 193, 88, 0.12); color: var(--accent); border: 1px solid var(--border); }
+  .tag-gray { background: rgba(255, 255, 255, 0.06); color: var(--text-secondary); }
+
+  /* EVENTS LIST */
+  .event-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .event-item { 
+    display: flex; 
+    align-items: flex-start; 
+    gap: 10px; 
+    padding: 10px 12px; 
+    background: rgba(0, 0, 0, 0.25); 
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm); 
+    font-size: 13px; 
+  }
+  .event-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
+  .event-dot-purple { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .event-dot-green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .event-dot-red { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .event-dot-amber { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+  .event-text { flex: 1; color: var(--text-primary); line-height: 1.4; }
+  .event-time { font-size: 11px; color: var(--text-secondary); flex-shrink: 0; }
+  .event-delete { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 14px; padding: 0 2px; flex-shrink: 0; }
+  .event-delete:hover { color: var(--red); }
+
+  /* EMPTY STATES */
+  .empty { text-align: center; padding: 36px 20px; color: var(--text-secondary); font-size: 14px; }
+  .empty i { font-size: 36px; display: block; margin-bottom: 12px; color: var(--accent); }
+
+  /* BUTTONS */
+  .btn { 
+    display: inline-flex; 
+    align-items: center; 
+    justify-content: center; 
+    gap: 8px; 
+    padding: 12px 20px; 
+    border-radius: var(--radius-sm); 
+    font-size: 14px; 
+    font-weight: 600; 
+    cursor: pointer; 
+    border: none; 
+    transition: all 0.2s ease; 
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-primary { 
+    background: linear-gradient(135deg, #e5c158 0%, #b8952b 100%); 
+    color: #070814;
+    box-shadow: 0 4px 16px var(--accent-glow);
+    border: 1px solid rgba(229, 193, 88, 0.2);
+    font-weight: 700;
+  }
+  .btn-primary:active { background: #b8952b; }
+  .btn-secondary { 
+    background: rgba(255, 255, 255, 0.05); 
+    color: var(--text-primary); 
+    border: 1px solid var(--border); 
+  }
+  .btn-secondary:active { background: rgba(255, 255, 255, 0.12); }
+  .btn-danger { background: var(--red-soft); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.2); }
+  .btn-danger:active { background: rgba(239, 68, 68, 0.2); }
+  .btn-success { background: var(--green-soft); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.2); }
+  .btn-success:active { background: rgba(16, 185, 129, 0.2); }
+  .btn-full { width: 100%; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: var(--radius-pill); }
+  
+  .btn-add { 
+    display: flex; 
+    align-items: center; 
+    justify-content: center;
+    gap: 8px; 
+    width: 100%; 
+    padding: 12px; 
+    background: rgba(229, 193, 88, 0.04); 
+    border: 1px dashed var(--border); 
+    border-radius: var(--radius-sm); 
+    color: var(--text-secondary); 
+    font-size: 13px; 
+    font-weight: 500;
+    cursor: pointer; 
+    transition: all 0.2s; 
+  }
+  .btn-add:active { 
+    border-color: var(--accent); 
+    color: var(--accent); 
+    background: rgba(229, 193, 88, 0.1); 
+  }
+
+  /* FLOATING BOTTOM NAV BAR */
+  .bottom-nav {
+    margin: 8px 16px 16px;
+    height: 64px;
+    background: rgba(10, 12, 27, 0.85);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    border-radius: 28px;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 0 12px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  }
+  .nav-tab {
+    flex: 1;
+    height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    gap: 2px;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+    border-radius: 20px;
+    will-change: background-color, color;
+  }
+  .nav-tab i {
+    font-size: 20px;
+    transition: transform 0.2s ease, color 0.2s ease;
+  }
+  .nav-tab span {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .nav-tab.active {
+    color: var(--accent);
+    background: rgba(229, 193, 88, 0.1);
+  }
+  .nav-tab.active i {
+    transform: translateY(-1px);
+    color: var(--accent);
+  }
+
+  /* MODALS (DRAG TO DISMISS SUPPORTED & ULTRA PREMIUM DARK STYLE) */
+  .modal-overlay { 
+    display: none; 
+    position: fixed; 
+    inset: 0; 
+    background: rgba(4, 5, 12, 0.7); 
+    z-index: 200; 
+    align-items: flex-end; 
+    justify-content: center; 
+    backdrop-filter: blur(6px);
+  }
+  .modal-overlay.open { display: flex; }
+  .modal { 
+    background: #0f1124;
+    background-image: radial-gradient(circle at top, #1b1e3d 0%, #080914 100%);
+    border-radius: 30px 30px 0 0; 
+    padding: 12px 24px 36px; 
+    width: 100%; 
+    max-width: 480px; 
+    max-height: 90dvh; 
+    overflow-y: auto; 
+    border: 1px solid var(--border); 
+    border-bottom: none; 
+    animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); 
+    position: relative;
+    transform: translateY(0);
+    transition: transform 0.15s ease-out;
+  }
+  @keyframes slideUp { 
+    from { transform: translateY(100%); } 
+    to { transform: translateY(0); } 
+  }
+  .modal-handle-wrapper {
+    padding: 10px 0 16px;
+    cursor: grab;
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+  .modal-handle-wrapper:active {
+    cursor: grabbing;
+  }
+  .modal-handle { 
+    width: 44px; 
+    height: 5px; 
+    background: rgba(229, 193, 88, 0.3); 
+    border-radius: var(--radius-pill); 
+  }
+  .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; color: var(--text-primary); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 24px; }
+
+  /* FORM ELEMENTS */
+  label { font-size: 13px; color: var(--text-secondary); display: block; margin-bottom: 8px; font-weight: 600; }
+  input, textarea, select {
+    width: 100%; 
+    background: var(--bg-input); 
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm); 
+    padding: 12px 14px; 
+    color: var(--text-primary);
+    font-size: 14px; 
+    outline: none;
+    transition: all 0.2s ease;
+  }
+  input:focus, textarea:focus, select:focus { 
+    border-color: var(--accent); 
+    background: rgba(21, 26, 54, 0.95);
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+  textarea { resize: none; line-height: 1.5; }
+  select option { background: #080914; color: var(--text-primary); }
+  .form-group { margin-bottom: 16px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* EVAL CARD */
+  .eval-card { 
+    background: var(--bg-card); 
+    border: 1px solid var(--border); 
+    border-radius: var(--radius); 
+    padding: 16px; 
+    margin-bottom: 14px; 
+    backdrop-filter: blur(8px);
+  }
+  .eval-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .eval-score { display: flex; gap: 8px; margin-bottom: 14px; }
+  .eval-score-btn { 
+    flex: 1; 
+    padding: 10px; 
+    border: 1px solid var(--border); 
+    border-radius: var(--radius-sm); 
+    background: rgba(255, 255, 255, 0.02); 
+    color: var(--text-secondary); 
+    font-size: 13px; 
+    font-weight: 600;
+    cursor: pointer; 
+    transition: all 0.2s; 
+    text-align: center; 
+  }
+  .eval-score-btn.active-positive { background: var(--green-soft); border-color: rgba(16, 185, 129, 0.3); color: var(--green); }
+  .eval-score-btn.active-neutral { background: var(--amber-soft); border-color: rgba(245, 158, 11, 0.3); color: var(--amber); }
+  .eval-score-btn.active-negative { background: var(--red-soft); border-color: rgba(239, 68, 68, 0.3); color: var(--red); }
+
+  /* REPORT CONTAINER */
+  .report-container { 
+    background: var(--bg-card); 
+    border-radius: var(--radius); 
+    border: 1px solid var(--border); 
+    overflow: hidden; 
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  .report-header { 
+    padding: 16px 20px; 
+    border-bottom: 1px solid var(--border); 
+    display: flex; 
+    align-items: center; 
+    justify-content: space-between; 
+    background: rgba(21, 26, 54, 0.4);
+  }
+  .report-body { 
+    padding: 20px; 
+    white-space: pre-wrap; 
+    font-size: 14px; 
+    line-height: 1.7; 
+    color: var(--text-primary); 
+  }
+  .report-actions { 
+    padding: 16px 20px; 
+    border-top: 1px solid var(--border); 
+    display: flex; 
+    gap: 10px; 
+    background: rgba(21, 26, 54, 0.2);
+  }
+
+  /* SPINNER */
+  .spinner { 
+    width: 28px; 
+    height: 28px; 
+    border: 3px solid rgba(229, 193, 88, 0.2); 
+    border-top-color: var(--accent); 
+    border-radius: 50%; 
+    animation: spin 0.8s cubic-bezier(0.5, 0.1, 0.4, 0.9) infinite; 
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* LOADING STATE */
+  .generating { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 20px; gap: 16px; }
+  .generating p { color: var(--text-secondary); font-size: 14px; font-weight: 500; }
+
+  /* INCIDENCE LIST GESTURES */
+  .incidence-item { 
+    display: flex; 
+    gap: 10px; 
+    padding: 12px 14px; 
+    background: var(--bg-card); 
+    border-radius: var(--radius-sm); 
+    border-left: 4px solid var(--amber); 
+    border-top: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px; 
+  }
+  .incidence-body { flex: 1; }
+  .incidence-title { font-size: 14px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+  .incidence-desc { font-size: 12px; color: var(--text-secondary); margin-top: 4px; line-height: 1.5; }
+  .incidence-delete { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 18px; padding: 0 4px; align-self: center; }
+  .incidence-delete:hover { color: var(--red); }
+
+  /* SETTINGS ITEMS */
+  .settings-row { display: flex; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--border); }
+  .settings-label { flex: 1; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+  .settings-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .settings-action { font-size: 16px; color: var(--accent); cursor: pointer; padding: 6px; background: rgba(229, 193, 88, 0.06); border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
+
+  /* EMPLOYEE CONFIG ROW */
+  .emp-row { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 12px; }
+  .emp-row-name { flex: 1; }
+  .emp-row-actions { display: flex; gap: 8px; }
+
+  /* TOAST */
+  .toast { 
+    position: fixed; 
+    bottom: 96px; 
+    left: 50%; 
+    transform: translateX(-50%) translateY(20px); 
+    background: rgba(21, 26, 54, 0.95); 
+    border: 1px solid var(--border); 
+    border-radius: var(--radius-pill); 
+    padding: 12px 24px; 
+    font-size: 13px; 
+    font-weight: 600;
+    color: var(--text-primary); 
+    z-index: 999; 
+    opacity: 0; 
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+    pointer-events: none; 
+    white-space: nowrap; 
+    backdrop-filter: blur(8px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ALERTS */
+  .alert { padding: 12px 16px; border-radius: var(--radius-sm); font-size: 13px; line-height: 1.5; margin-bottom: 14px; display: flex; gap: 10px; align-items: flex-start; }
+  .alert i { font-size: 16px; margin-top: 1px; }
+  .alert-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.2); }
+  .alert-green { background: var(--green-soft); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.2); }
+
+  /* HISTORIAL BUTTONS */
+  .history-item { 
+    padding: 14px 16px; 
+    border-radius: var(--radius-sm); 
+    cursor: pointer; 
+    border: 1px solid var(--border); 
+    background: var(--bg-card); 
+    width: 100%; 
+    text-align: left; 
+    transition: all 0.2s; 
+    margin-bottom: 10px;
+    display: block;
+    color: var(--text-primary);
+  }
+  .history-item:active { background: var(--bg-card-hover); transform: scale(0.98); }
+  .history-date { font-size: 14px; color: var(--text-primary); font-weight: 600; }
+  .history-meta { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+
+  /* LIGHT THEME OVERRIDES */
+  body.light-theme {
+    --bg: #f8fafc;
+    --bg-gradient: radial-gradient(circle at top, #ffffff 0%, #f1f5f9 100%);
+    --bg-card: rgba(255, 255, 255, 0.75);
+    --bg-card-hover: rgba(255, 255, 255, 0.9);
+    --bg-input: rgba(241, 245, 249, 0.85);
+    --accent: #b8952b;
+    --accent-glow: rgba(229, 193, 88, 0.15);
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #85691a;
+    --border: rgba(229, 193, 88, 0.25);
+    --border-focus: rgba(229, 193, 88, 0.8);
+    --green-soft: rgba(16, 185, 129, 0.1);
+    --red-soft: rgba(239, 68, 68, 0.1);
+    --amber-soft: rgba(245, 158, 11, 0.1);
+  }
+  body.light-theme .modal {
+    background: #ffffff;
+    background-image: radial-gradient(circle at top, #ffffff 0%, #f1f5f9 100%);
+  }
+  body.light-theme .modal-overlay {
+    background: rgba(15, 23, 42, 0.4);
+  }
+  body.light-theme select option {
+    background: #ffffff;
+    color: #0f172a;
+  }
+  body.light-theme .bottom-nav {
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 8px 32px rgba(15, 23, 42, 0.08);
+  }
+  body.light-theme .confirm-box {
+    background: #ffffff !important;
+    background-image: radial-gradient(circle at top, #ffffff 0%, #f1f5f9 100%) !important;
+  }
+  body.light-theme .confirm-box #confirmAcceptBtn {
+    border-color: #ffffff !important;
+  }
+  body.light-theme .confirm-box #confirmCancelBtn {
+    background: rgba(0, 0, 0, 0.03) !important;
+    color: #475569 !important;
+  }
+  body.light-theme .event-item {
+    background: rgba(255, 255, 255, 0.9);
+  }
+  body.light-theme .topbar {
+    background: rgba(255, 255, 255, 0.85);
+  }
+  body.light-theme .status-bar {
+    background: rgba(241, 245, 249, 0.7);
+  }
+  body.light-theme .app-container {
+    background: rgba(255, 255, 255, 0.2);
+  }
+  body.light-theme .topbar-action {
+    background: rgba(229, 193, 88, 0.12);
+  }
+  body.light-theme .icon-btn {
+    background: rgba(229, 193, 88, 0.08);
+  }
+  body.light-theme input:focus, body.light-theme textarea:focus, body.light-theme select:focus {
+    background: #ffffff;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-title">
+      <span id="headerTitleText">Turno Activo</span>
+      <div class="topbar-sub" id="topbarFecha"></div>
+    </div>
+    <button class="topbar-action" id="themeToggleBtnTop" onclick="toggleTheme()" title="Cambiar tema"><i class="ti ti-sun"></i></button>
+  </div>
+
+  <!-- STATUS CHIPS -->
+  <div class="status-bar" id="statusBar"></div>
+
+  <!-- VIEWPORT FOR PAGE SLIDING -->
+  <div class="viewport">
+    <div class="pages-slider" id="pagesSlider">
+      
+      <!-- PAGE: TURNO (Active shift) -->
+      <div class="page-slide" id="tab-turno">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <div class="section-title" style="margin:0">Personal en turno</div>
+          <button class="btn btn-sm btn-secondary" onclick="showAddEmpleado()" style="font-size:12px;gap:4px;padding:8px 14px"><i class="ti ti-plus" style="font-size:14px"></i> Agregar</button>
+        </div>
+        <div id="empleadosContainer"></div>
+      </div>
+      
+      <!-- PAGE: CIERRE (Closing Shift & Evaluation) -->
+      <div class="page-slide" id="tab-cierre">
+        <div class="alert alert-amber">
+          <i class="ti ti-info-circle"></i>
+          <div>Evaluá el desempeño de cada empleado en turno y generá el informe diario formal.</div>
+        </div>
+        
+        <div class="section-title">Evaluación de Personal</div>
+        <div id="evalContainer"></div>
+        
+        <div class="section-title">Incidencias del turno</div>
+        <div id="incidenciasContainer"></div>
+        <button class="btn-add" onclick="showAddIncidencia()" style="margin-bottom:16px"><i class="ti ti-plus"></i> Agregar incidencia general</button>
+        
+        <div class="form-group">
+          <label>Observaciones generales del turno</label>
+          <textarea id="obsGenerales" rows="3" placeholder="Comentarios o notas adicionales..."></textarea>
+        </div>
+        
+        <button class="btn btn-primary btn-full" id="btnGenerar" onclick="generarInforme()" style="margin-bottom:24px">
+          <i class="ti ti-sparkles"></i> Generar informe con IA
+        </button>
+      </div>
+
+      <!-- PAGE: HISTORIAL (List of generated reports) -->
+      <div class="page-slide" id="tab-historial-list">
+        <div class="section-title">Historial de informes</div>
+        <div id="historialListContainer"></div>
+      </div>
+      
+      <!-- PAGE: CONFIG (Settings) -->
+      <div class="page-slide" id="tab-config">
+        <div class="section-title">Detalles del Local</div>
+        <div class="card">
+          <div class="settings-row" style="padding-top:0">
+            <div>
+              <div class="settings-label">Nombre del local</div>
+              <div class="settings-sub" id="cfgLocalDisplay"></div>
+            </div>
+            <span class="settings-action" onclick="editConfig('local')"><i class="ti ti-edit"></i></span>
+          </div>
+          <div class="settings-row" style="border-bottom:none;padding-bottom:0">
+            <div>
+              <div class="settings-label">Encargada de turno</div>
+              <div class="settings-sub" id="cfgEncargadaDisplay"></div>
+            </div>
+            <span class="settings-action" onclick="editConfig('encargada')"><i class="ti ti-edit"></i></span>
+          </div>
+        </div>
+        
+        <div class="section-title">Servicio IA (Protegido)</div>
+        <div class="card">
+          <div class="form-group" style="margin-bottom:0; position:relative;">
+            <label style="display:flex; align-items:center; gap:6px;">API Key de Groq <span style="color:var(--accent); font-size:11px; display:inline-flex; align-items:center; gap:2px;"><i class="ti ti-lock"></i> Bloqueado</span></label>
+            <input type="password" id="cfgGroqKey" disabled readonly style="opacity: 0.6; cursor: not-allowed; padding-left: 38px;">
+            <i class="ti ti-shield-lock" style="position:absolute; left:12px; bottom:14px; color:var(--accent); font-size:18px;"></i>
+          </div>
+        </div>
+        
+        <div class="section-title">Plantilla de Empleados</div>
+        <div class="card">
+          <div id="empListConfig"></div>
+          <button class="btn-add" style="margin-top:12px" onclick="showAddEmpleadoConfig()"><i class="ti ti-plus"></i> Agregar empleado</button>
+        </div>
+        
+        <div class="section-title">Gestión de datos</div>
+        <div class="card">
+          <button class="btn btn-danger btn-full" onclick="resetTurno()" style="margin-bottom:10px;"><i class="ti ti-refresh"></i> Nuevo turno (Limpiar turno actual)</button>
+          <button class="btn btn-secondary btn-full" onclick="resetApp()" style="border-color:var(--red); color:var(--red);"><i class="ti ti-trash"></i> Restablecer de fábrica (Borrar todo)</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FLOATING BOTTOM NAV BAR -->
+  <nav class="bottom-nav">
+    <button class="nav-tab active" onclick="navTo('turno')">
+      <i class="ti ti-clipboard-list"></i>
+      <span>Turno</span>
+    </button>
+    <button class="nav-tab" onclick="navTo('cierre')">
+      <i class="ti ti-file-check"></i>
+      <span>Cierre</span>
+    </button>
+    <button class="nav-tab" onclick="navTo('historial-list')">
+      <i class="ti ti-history"></i>
+      <span>Historial</span>
+    </button>
+    <button class="nav-tab" onclick="navTo('config')">
+      <i class="ti ti-settings"></i>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+
+  <!-- SUBPAGE: INFORME GENERADO DETALLE -->
+  <div id="subpage-informe" class="subpage">
+    <div class="topbar">
+      <button class="topbar-action" onclick="closeSubpage('subpage-informe')"><i class="ti ti-chevron-left"></i></button>
+      <div class="topbar-title">Informe Generado</div>
+    </div>
+    <div class="subpage-content">
+      <div id="reportContent"></div>
+    </div>
+  </div>
+
+  <!-- SUBPAGE: HISTORIAL DETALLE -->
+  <div id="subpage-historial" class="subpage">
+    <div class="topbar">
+      <button class="topbar-action" onclick="closeSubpage('subpage-historial')"><i class="ti ti-chevron-left"></i></button>
+      <div class="topbar-title">Detalle del Informe</div>
+    </div>
+    <div class="subpage-content">
+      <div id="historialDetalle"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: AGREGAR EVENTO A EMPLEADO -->
+<div class="modal-overlay" id="modalEvento">
+  <div class="modal">
+    <div class="modal-handle-wrapper" id="handle-modalEvento"><div class="modal-handle"></div></div>
+    <div class="modal-title" id="modalEventoTitle">Registrar evento</div>
+    <div class="form-group">
+      <label>Tipo de evento</label>
+      <select id="eventoTipo">
+        <option value="tarea">Tarea / Sector trabajado</option>
+        <option value="cobertura">Cobertura de compañero</option>
+        <option value="limpieza">Limpieza profunda</option>
+        <option value="apoyo">Apoyo a otro empleado</option>
+        <option value="incidencia">Incidencia</option>
+        <option value="otro">Otro</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Descripción</label>
+      <textarea id="eventoDesc" rows="3" placeholder="Ej: Repuso góndolas de lácteos, limpió freezers..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('modalEvento')">Cancelar</button>
+      <button class="btn btn-primary" style="flex:2" onclick="saveEvento()"><i class="ti ti-check"></i> Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: AGREGAR INCIDENCIA -->
+<div class="modal-overlay" id="modalIncidencia">
+  <div class="modal">
+    <div class="modal-handle-wrapper" id="handle-modalIncidencia"><div class="modal-handle"></div></div>
+    <div class="modal-title">Registrar incidencia</div>
+    <div class="form-group">
+      <label>Título breve</label>
+      <input type="text" id="incTitulo" placeholder="Ej: Problema en Caja 3, Faltante de producto...">
+    </div>
+    <div class="form-group">
+      <label>Descripción detallada</label>
+      <textarea id="incDesc" rows="4" placeholder="Descripción de lo que ocurrió y cómo se resolvió..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>Empleado involucrado (opcional)</label>
+      <select id="incEmpleado">
+        <option value="">— General (sin empleado específico) —</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('modalIncidencia')">Cancelar</button>
+      <button class="btn btn-primary" style="flex:2" onclick="saveIncidencia()"><i class="ti ti-check"></i> Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: AGREGAR/EDITAR EMPLEADO -->
+<div class="modal-overlay" id="modalEmpleado">
+  <div class="modal">
+    <div class="modal-handle-wrapper" id="handle-modalEmpleado"><div class="modal-handle"></div></div>
+    <div class="modal-title" id="modalEmpTitle">Agregar empleado</div>
+    <div id="modalEmpleadoForm">
+      <!-- Will be populated dynamically to allow selective addition or template creation -->
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: EDITAR CONFIG -->
+<div class="modal-overlay" id="modalConfig">
+  <div class="modal">
+    <div class="modal-handle-wrapper" id="handle-modalConfig"><div class="modal-handle"></div></div>
+    <div class="modal-title" id="modalConfigTitle">Editar</div>
+    <div class="form-group">
+      <label id="modalConfigLabel">Valor</label>
+      <input type="text" id="modalConfigInput">
+    </div>
+    <input type="hidden" id="modalConfigKey">
+    <div class="modal-actions">
+      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('modalConfig')">Cancelar</button>
+      <button class="btn btn-primary" style="flex:2" onclick="saveConfigEdit()"><i class="ti ti-check"></i> Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CUSTOM CONFIRM -->
+<div class="modal-overlay" id="customConfirmModal" style="z-index: 300; align-items: center; justify-content: center; padding: 20px;">
+  <div class="confirm-box" style="background: #0f1124; background-image: radial-gradient(circle at top, #1b1e3d 0%, #080914 100%); border-radius: 24px; padding: 24px; width: 100%; max-width: 380px; box-shadow: 0 10px 40px rgba(0,0,0,0.55); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 14px;">
+    <div style="font-size: 16px; font-weight: 700; color: #ffffff;" id="confirmTitle">Confirmación</div>
+    <div style="font-size: 14px; color: #94a3b8; line-height: 1.5; margin-bottom: 8px;" id="confirmMessage">¿Eliminar a Agustín Flores?</div>
+    <div style="display: flex; gap: 12px; justify-content: flex-end; align-items: center;">
+      <button id="confirmAcceptBtn" style="background: #e5c158; color: #070814; font-weight: 700; padding: 10px 24px; border-radius: 99px; border: 3px solid #0f1124; outline: 2px solid #e5c158; cursor: pointer; font-size: 14px; font-family: 'Plus Jakarta Sans', sans-serif; transition: transform 0.15s ease;">Aceptar</button>
+      <button id="confirmCancelBtn" style="background: rgba(255, 255, 255, 0.05); color: #ffffff; font-weight: 600; padding: 10px 24px; border-radius: 99px; border: 1px solid var(--border); cursor: pointer; font-size: 14px; font-family: 'Plus Jakarta Sans', sans-serif; transition: transform 0.15s ease;">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+// Avatars color helper matches index 1-5 CSS classes
+const AVATAR_CLASSES = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5'];
+
+function getState() {
+  return JSON.parse(localStorage.getItem('turnoState') || '{}');
+}
+function setState(s) {
+  localStorage.setItem('turnoState', JSON.stringify(s));
+}
+function getConfig() {
+  const def = { local: 'Suc San Juan', encargada: 'Marianela Armando', groqKey: '' };
+  return Object.assign(def, JSON.parse(localStorage.getItem('turnoConfig') || '{}'));
+}
+function setConfig(c) {
+  localStorage.setItem('turnoConfig', JSON.stringify(c));
+}
+function getEmpleados() {
+  return JSON.parse(localStorage.getItem('empleados') || '[]');
+}
+function setEmpleados(e) {
+  localStorage.setItem('empleados', JSON.stringify(e));
+}
+function getHistorial() {
+  return JSON.parse(localStorage.getItem('historial') || '[]');
+}
+function setHistorial(h) {
+  localStorage.setItem('historial', JSON.stringify(h));
+}
+
+let currentEventoEmpId = null;
+let currentPageIndex = 0;
+const PAGES = ['turno', 'cierre', 'historial-list', 'config'];
+const PAGE_TITLES = {
+  'turno': 'Turno Activo',
+  'cierre': 'Cierre de Turno',
+  'historial-list': 'Historial',
+  'config': 'Configuración'
+};
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  let s = getState();
+  if (!s.fecha) {
+    s = { fecha: new Date().toLocaleDateString('es-AR'), empleadosEnTurno: [], incidencias: [], obs: '' };
+    setState(s);
+  }
+  let initialized = localStorage.getItem('appInitialized');
+  if (!initialized) {
+    setEmpleados([
+      { id: 'e1', nombre: 'Matías', rol: 'Repositor', color: 0 },
+      { id: 'e2', nombre: 'Agustín Flores', rol: 'Repositor', color: 1 },
+      { id: 'e3', nombre: 'Facundo', rol: 'Repositor', color: 2 },
+      { id: 'e4', nombre: 'Luciano', rol: 'Repositor', color: 3 },
+    ]);
+    localStorage.setItem('appInitialized', 'true');
+  }
+  
+  // Set up touch gestures
+  setupSwipeGestures();
+  setupModalDismissGestures();
+  
+  // Clear any previously autosaved xAI / Gemini key to let user enter their Groq key
+  let c = getConfig();
+  if (c.groqKey.startsWith('xai-') || c.groqKey.startsWith('AQ') || c.groqKey === 'xai-e6rKVhyPaEWv87aVcuBmwbTpALITxTWq6CiRx5ynwMVjc6mnVh9kFh9pKuAc5KCNmgxL4C4f1M43dYZp') {
+    c.groqKey = '';
+    setConfig(c);
+  }
+
+  renderAll();
+  updateTopbarFecha();
+  updateHistorialList();
+  applyTheme(localStorage.getItem('appTheme') || 'dark');
+});
+
+function updateTopbarFecha() {
+  const s = getState();
+  document.getElementById('topbarFecha').textContent = s.fecha || new Date().toLocaleDateString('es-AR');
+}
+
+// ─── NAVIGATION ──────────────────────────────────────────────────────────────
+function navTo(page, data) {
+  const index = PAGES.indexOf(page);
+  if (index === -1) return;
+  
+  currentPageIndex = index;
+  
+  // Scroll/Slide the slider
+  const slider = document.getElementById('pagesSlider');
+  slider.style.transform = `translateX(-${index * 25}%)`;
+  
+  // Update Nav tabs
+  const tabs = document.querySelectorAll('.nav-tab');
+  tabs.forEach((tab, i) => {
+    if (i === index) {
+      tab.classList.add('active');
+    } else {
+      tab.classList.remove('active');
+    }
+  });
+
+  // Update topbar title
+  document.getElementById('headerTitleText').textContent = PAGE_TITLES[page];
+
+  // Render updates
+  if (page === 'turno') renderTurno();
+  if (page === 'cierre') renderCierre();
+  if (page === 'config') renderConfig();
+  if (page === 'historial-list') updateHistorialList();
+}
+
+function openSubpage(id) {
+  document.getElementById(id).classList.add('active');
+}
+
+function closeSubpage(id) {
+  document.getElementById(id).classList.remove('active');
+}
+
+// ─── HISTORIAL LIST ─────────────────────────────────────────────────────────
+function updateHistorialList() {
+  const h = getHistorial();
+  const container = document.getElementById('historialListContainer');
+  if (!h.length) {
+    container.innerHTML = '<div class="empty"><i class="ti ti-archive"></i>Sin informes generados en el historial</div>';
+    return;
+  }
+  
+  container.innerHTML = h.slice().reverse().map((item, i) => `
+    <div class="history-item" onclick="showHistorialDetalle(${h.length - 1 - i})">
+      <div class="history-date">${item.fecha}</div>
+      <div class="history-meta">${item.empleados} empleados · ${item.incidencias} incidencias</div>
+    </div>
+  `).join('');
+}
+
+// ─── RENDER ALL ───────────────────────────────────────────────────────────────
+function renderAll() {
+  renderTurno();
+  updateStatusBar();
+}
+
+// ─── STATUS BAR ──────────────────────────────────────────────────────────────
+function updateStatusBar() {
+  const s = getState();
+  const bar = document.getElementById('statusBar');
+  const emps = s.empleadosEnTurno || [];
+  let totalEventos = 0;
+  emps.forEach(e => totalEventos += (e.eventos || []).length);
+  
+  bar.innerHTML = `
+    <div class="status-chip"><span class="status-dot"></span> Activo</div>
+    <div class="status-chip"><i class="ti ti-users"></i> ${emps.length} personal</div>
+    <div class="status-chip"><i class="ti ti-clipboard"></i> ${totalEventos} eventos</div>
+    <div class="status-chip"><i class="ti ti-alert-triangle"></i> ${(s.incidencias || []).length} incidencias</div>
+  `;
+}
+
+// ─── RENDER TURNO ─────────────────────────────────────────────────────────────
+function renderTurno() {
+  const s = getState();
+  const emps = s.empleadosEnTurno || [];
+  const container = document.getElementById('empleadosContainer');
+  updateStatusBar();
+  
+  if (!emps.length) {
+    container.innerHTML = `
+      <div class="empty">
+        <i class="ti ti-users-group"></i>
+        No hay personal en este turno.<br>Toca "+ Agregar" para sumarlos.
+      </div>`;
+    return;
+  }
+  
+  container.innerHTML = emps.map((emp, idx) => {
+    const eventos = emp.eventos || [];
+    const colorClass = AVATAR_CLASSES[emp.colorIdx % AVATAR_CLASSES.length];
+    const initials = emp.nombre.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    
+    return `
+    <div class="swipe-item-wrapper" id="swipeWrapper_${idx}">
+      <div class="swipe-background-actions">
+        <i class="ti ti-trash"></i>
+      </div>
+      <div class="swipe-card-content" id="empCardContent_${idx}">
+        <div class="card-header" style="margin-bottom: ${eventos.length ? '12px' : '0'}">
+          <div class="avatar ${colorClass}">${initials}</div>
+          <div>
+            <div class="card-name">${emp.nombre}</div>
+            <div class="card-role">${emp.rol || ''}</div>
+          </div>
+          <div class="card-actions">
+            <button class="icon-btn danger" onclick="removeEmpFromTurno(${idx})" title="Quitar"><i class="ti ti-user-minus"></i></button>
+          </div>
+        </div>
+        ${eventos.length ? `
+          <div class="event-list" style="margin-bottom: 12px">
+            ${eventos.map((ev, ei) => `
+              <div class="event-item">
+                <div class="event-dot ${getEventDot(ev.tipo)}"></div>
+                <div class="event-text">${ev.desc}</div>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <span class="event-time">${ev.hora}</span>
+                  <button class="event-delete" onclick="deleteEvento(${idx},${ei})"><i class="ti ti-x"></i></button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+        <button class="btn-add" onclick="showAddEvento(${idx})"><i class="ti ti-plus"></i> Agregar evento</button>
+      </div>
+    </div>
+    `;
+  }).join('');
+
+  // Re-bind touch swipe actions to employee cards
+  setTimeout(() => setupCardSwipeGestures(), 100);
+}
+
+function getEventDot(tipo) {
+  const map = { 
+    tarea: 'event-dot-purple', 
+    cobertura: 'event-dot-amber', 
+    limpieza: 'event-dot-green', 
+    apoyo: 'event-dot-green', 
+    incidencia: 'event-dot-red', 
+    otro: 'event-dot-purple' 
+  };
+  return map[tipo] || 'event-dot-purple';
+}
+
+// ─── EMPLEADOS EN TURNO ───────────────────────────────────────────────────────
+function showAddEmpleado() {
+  const emps = getEmpleados();
+  const s = getState();
+  const enTurno = (s.empleadosEnTurno || []).map(e => e.id);
+  const disponibles = emps.filter(e => !enTurno.includes(e.id));
+  
+  const form = document.getElementById('modalEmpleadoForm');
+  document.getElementById('modalEmpTitle').textContent = 'Agregar al turno';
+  
+  let html = '';
+  if (disponibles.length) {
+    html += `
+      <div style="max-height: 250px; overflow-y: auto; margin-bottom: 16px;">
+        ${disponibles.map(e => `
+          <button onclick="addEmpToTurno('${e.id}')" style="display:flex;align-items:center;gap:12px;width:100%;padding:12px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;margin-bottom:8px;color:var(--text-primary); text-align:left;">
+            <div class="avatar ${AVATAR_CLASSES[e.color % AVATAR_CLASSES.length]}" style="width:36px;height:36px;font-size:13px">${e.nombre.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase()}</div>
+            <div>
+              <div style="font-size:14px;font-weight:600">${e.nombre}</div>
+              <div style="font-size:11px;color:var(--text-secondary)">${e.rol || ''}</div>
+            </div>
+          </button>
+        `).join('')}
+      </div>
+      <div class="divider" style="height: 1px; background: var(--border); margin: 16px 0;"></div>
+    `;
+  } else {
+    html += '<p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px;">Todos los empleados guardados están en el turno.</p>';
+  }
+  
+  html += `
+    <button class="btn btn-secondary btn-full" onclick="showAddEmpleadoConfig()"><i class="ti ti-plus"></i> Crear nuevo empleado</button>
+    <div style="height:10px"></div>
+    <button class="btn btn-secondary btn-full" onclick="closeModal('modalEmpleado')">Cancelar</button>
+  `;
+  
+  form.innerHTML = html;
+  document.getElementById('modalEmpleado').classList.add('open');
+}
+
+function addEmpToTurno(empId) {
+  const emps = getEmpleados();
+  const emp = emps.find(e => e.id === empId);
+  if (!emp) return;
+  let s = getState();
+  s.empleadosEnTurno = s.empleadosEnTurno || [];
+  s.empleadosEnTurno.push({ id: emp.id, nombre: emp.nombre, rol: emp.rol, colorIdx: emp.color, eventos: [], eval: null, evalComentario: '' });
+  setState(s);
+  closeModal('modalEmpleado');
+  renderTurno();
+  showToast(`${emp.nombre} agregado`);
+}
+
+async function removeEmpFromTurno(idx) {
+  let s = getState();
+  const nombre = s.empleadosEnTurno[idx].nombre;
+  const ok = await showCustomConfirm(`¿Quitar a ${nombre} del turno? Se perderán sus eventos.`);
+  if (!ok) return;
+  s.empleadosEnTurno.splice(idx, 1);
+  setState(s);
+  renderTurno();
+  showToast(`${nombre} quitado`);
+}
+
+// ─── EVENTOS ──────────────────────────────────────────────────────────────────
+function showAddEvento(empIdx) {
+  currentEventoEmpId = empIdx;
+  document.getElementById('eventoDesc').value = '';
+  document.getElementById('eventoTipo').value = 'tarea';
+  const s = getState();
+  document.getElementById('modalEventoTitle').textContent = `Evento para ${s.empleadosEnTurno[empIdx].nombre}`;
+  document.getElementById('modalEvento').classList.add('open');
+  setTimeout(() => document.getElementById('eventoDesc').focus(), 300);
+}
+
+function saveEvento() {
+  const tipo = document.getElementById('eventoTipo').value;
+  const desc = document.getElementById('eventoDesc').value.trim();
+  if (!desc) { showToast('Escribe una descripción'); return; }
+  let s = getState();
+  const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  s.empleadosEnTurno[currentEventoEmpId].eventos.push({ tipo, desc, hora });
+  setState(s);
+  closeModal('modalEvento');
+  renderTurno();
+  showToast('Evento registrado');
+}
+
+function deleteEvento(empIdx, evIdx) {
+  let s = getState();
+  s.empleadosEnTurno[empIdx].eventos.splice(evIdx, 1);
+  setState(s);
+  renderTurno();
+}
+
+// ─── INCIDENCIAS ──────────────────────────────────────────────────────────────
+function showAddIncidencia() {
+  document.getElementById('incTitulo').value = '';
+  document.getElementById('incDesc').value = '';
+  const s = getState();
+  const sel = document.getElementById('incEmpleado');
+  sel.innerHTML = '<option value="">— General (sin empleado específico) —</option>';
+  (s.empleadosEnTurno || []).forEach(e => {
+    sel.innerHTML += `<option value="${e.id}">${e.nombre}</option>`;
+  });
+  document.getElementById('modalIncidencia').classList.add('open');
+  setTimeout(() => document.getElementById('incTitulo').focus(), 300);
+}
+
+function saveIncidencia() {
+  const titulo = document.getElementById('incTitulo').value.trim();
+  const desc = document.getElementById('incDesc').value.trim();
+  if (!titulo || !desc) { showToast('Completa título y descripción'); return; }
+  const empId = document.getElementById('incEmpleado').value;
+  let s = getState();
+  s.incidencias = s.incidencias || [];
+  const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  s.incidencias.push({ titulo, desc, empId, hora });
+  setState(s);
+  closeModal('modalIncidencia');
+  updateStatusBar();
+  if (currentPageIndex === 1) renderCierre();
+  showToast('Incidencia registrada');
+}
+
+function deleteIncidencia(idx) {
+  let s = getState();
+  s.incidencias.splice(idx, 1);
+  setState(s);
+  if (currentPageIndex === 1) renderCierre();
+}
+
+// ─── RENDER CIERRE ────────────────────────────────────────────────────────────
+function renderCierre() {
+  const s = getState();
+  const emps = s.empleadosEnTurno || [];
+
+  const ec = document.getElementById('evalContainer');
+  if (!emps.length) {
+    ec.innerHTML = '<div class="empty"><i class="ti ti-user-x"></i>No hay personal en el turno.</div>';
+  } else {
+    ec.innerHTML = emps.map((emp, idx) => {
+      const colorClass = AVATAR_CLASSES[emp.colorIdx % AVATAR_CLASSES.length];
+      const initials = emp.nombre.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+      const ev = emp.eval || null;
+      return `
+      <div class="eval-card">
+        <div class="eval-header">
+          <div class="avatar ${colorClass}">${initials}</div>
+          <div>
+            <div class="card-name">${emp.nombre}</div>
+            <div class="card-role">${(emp.eventos || []).length} evento(s)</div>
+          </div>
+        </div>
+        <div class="eval-score">
+          <button class="eval-score-btn ${ev==='positivo'?'active-positive':''}" onclick="setEval(${idx},'positivo')">👍 Positivo</button>
+          <button class="eval-score-btn ${ev==='regular'?'active-neutral':''}" onclick="setEval(${idx},'regular')">😐 Regular</button>
+          <button class="eval-score-btn ${ev==='negativo'?'active-negative':''}" onclick="setEval(${idx},'negativo')">👎 Negativo</button>
+        </div>
+        <textarea rows="2" placeholder="Desempeño general..." onchange="setEvalComentario(${idx},this.value)">${emp.evalComentario||''}</textarea>
+      </div>
+      `;
+    }).join('');
+  }
+
+  const inc = s.incidencias || [];
+  const ic = document.getElementById('incidenciasContainer');
+  if (!inc.length) {
+    ic.innerHTML = '<div class="empty" style="padding:16px 0"><i class="ti ti-check"></i>Sin incidencias registradas</div>';
+  } else {
+    ic.innerHTML = inc.map((i, idx) => {
+      const empNombre = i.empId ? (s.empleadosEnTurno || []).find(e => e.id === i.empId)?.nombre || '' : '';
+      return `
+      <div class="incidence-item">
+        <div class="incidence-body">
+          <div class="incidence-title">${i.titulo} ${empNombre?`<span class="tag tag-purple">${empNombre}</span>`:''}</div>
+          <div class="incidence-desc">${i.desc}</div>
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">${i.hora}</div>
+        </div>
+        <button class="incidence-delete" onclick="deleteIncidencia(${idx})"><i class="ti ti-trash"></i></button>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('obsGenerales').value = s.obs || '';
+}
+
+function setEval(idx, val) {
+  let s = getState();
+  s.empleadosEnTurno[idx].eval = val;
+  setState(s);
+  renderCierre();
+}
+function setEvalComentario(idx, val) {
+  let s = getState();
+  s.empleadosEnTurno[idx].evalComentario = val;
+  setState(s);
+}
+
+// ─── GENERAR INFORME ─────────────────────────────────────────────────────────
+async function generarInforme() {
+  const cfg = getConfig();
+  if (!cfg.groqKey) {
+    showToast('Configura la API Key de Groq en Ajustes');
+    navTo('config');
+    return;
+  }
+  let s = getState();
+  s.obs = document.getElementById('obsGenerales').value;
+  setState(s);
+
+  openSubpage('subpage-informe');
+  document.getElementById('reportContent').innerHTML = `
+    <div class="generating">
+      <div class="spinner"></div>
+      <p>Redactando informe con IA...</p>
+    </div>
+  `;
+
+  const prompt = buildPrompt(s, cfg);
+
+  // Dynamic routing: detect if xAI, Gemini, or Groq key
+  const isXAI = cfg.groqKey.startsWith('xai-');
+  const isGemini = cfg.groqKey.startsWith('AIzaSy') || cfg.groqKey.startsWith('AQ');
+  
+  let apiUrl = 'https://api.groq.com/openai/v1/chat/completions';
+  let modelName = 'llama-3.3-70b-versatile';
+
+  if (isXAI) {
+    apiUrl = 'https://api.x.ai/v1/chat/completions';
+    modelName = 'grok-beta';
+    try {
+      const modelsResp = await fetch('https://api.x.ai/v1/models', {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${cfg.groqKey}` }
+      });
+      if (modelsResp.ok) {
+        const modelsData = await modelsResp.json();
+        if (modelsData && modelsData.data && modelsData.data.length > 0) {
+          // Find any model that contains "grok" in its name
+          const grokModel = modelsData.data.find(m => m.id.toLowerCase().includes('grok'));
+          if (grokModel) {
+            modelName = grokModel.id;
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("Could not query xAI models list, using default:", err);
+    }
+  }
+  if (isGemini) {
+    let modelName = 'gemini-1.5-flash'; // Default fallback
+    try {
+      const modelsResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${cfg.groqKey}`);
+      if (modelsResp.ok) {
+        const modelsData = await modelsResp.json();
+        if (modelsData && modelsData.models && modelsData.models.length > 0) {
+          // Find any model containing 'gemini' and supporting 'generateContent'
+          const geminiModel = modelsData.models.find(m => 
+            m.name.toLowerCase().includes('gemini') && 
+            m.supportedGenerationMethods.includes('generateContent')
+          );
+          if (geminiModel) {
+            modelName = geminiModel.name.startsWith('models/') 
+              ? geminiModel.name.substring(7) 
+              : geminiModel.name;
+          }
+        }
+      }
+    } catch(err) {
+      console.warn("Could not query Gemini models list, using default:", err);
+    }
+
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${cfg.groqKey}`;
+    try {
+      const resp = await fetch(geminiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.7 }
+        })
+      });
+      
+      if (!resp.ok) {
+        let errText = `Error ${resp.status} ${resp.statusText || ''}`;
+        try {
+          const errJson = await resp.json();
+          if (errJson.error) {
+            errText = errJson.error.message || JSON.stringify(errJson.error);
+          }
+        } catch(_) {}
+        throw new Error(errText);
+      }
+      
+      const data = await resp.json();
+      const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0]
+        ? data.candidates[0].content.parts[0].text
+        : null;
+        
+      if (!text) throw new Error("No se recibió respuesta del modelo Gemini.");
+      
+      showReport(text, s, cfg);
+      saveToHistorial(text, s);
+    } catch(e) {
+      document.getElementById('reportContent').innerHTML = `
+        <div class="alert alert-amber"><i class="ti ti-alert-triangle"></i><div>Error: ${e.message}</div></div>
+        <button class="btn btn-secondary btn-full" onclick="closeSubpage('subpage-informe')">Volver</button>
+      `;
+    }
+    return;
+  }
+
+  try {
+    const resp = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cfg.groqKey}` },
+      body: JSON.stringify({
+        model: modelName,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.7,
+        max_tokens: 2000
+      })
+    });
+    
+    if (!resp.ok) {
+      let errText = `Error ${resp.status} ${resp.statusText || ''}`;
+      try {
+        const errJson = await resp.json();
+        if (errJson.error) {
+          errText = typeof errJson.error === 'object' 
+            ? (errJson.error.message || JSON.stringify(errJson.error)) 
+            : errJson.error;
+        }
+      } catch (_) {}
+      throw new Error(errText);
+    }
+    
+    const data = await resp.json();
+    const text = data.choices && data.choices[0] && data.choices[0].message 
+      ? data.choices[0].message.content 
+      : null;
+      
+    if (!text) throw new Error("No se recibió respuesta del modelo.");
+    
+    showReport(text, s, cfg);
+    saveToHistorial(text, s);
+  } catch(e) {
+    document.getElementById('reportContent').innerHTML = `
+      <div class="alert alert-amber"><i class="ti ti-alert-triangle"></i><div>Error: ${e.message}</div></div>
+      <button class="btn btn-secondary btn-full" onclick="closeSubpage('subpage-informe')">Volver</button>
+    `;
+  }
+}
+
+function buildPrompt(s, cfg) {
+  const fecha = s.fecha || new Date().toLocaleDateString('es-AR');
+  let p = `Sos la encargada de turno de ${cfg.local}. Tenés que redactar el informe laboral diario del turno del día ${fecha}.
+
+Encargado de turno: ${cfg.encargada}
+
+A continuación te doy la información del turno. Redactá un informe formal, profesional y de prosa puramente narrativa.
+REQUISITO CRÍTICO: NO uses ningún tipo de títulos, subtítulos, secciones marcadas con negritas (como **), tablas ni viñetas. El informe debe estar compuesto únicamente por párrafos de texto continuo y natural. No uses subtítulos de sección bajo ninguna circunstancia.
+
+FORMATO OBLIGATORIO DEL ENCABEZADO:
+Informe laboral ${cfg.local}. ${fecha}
+Encargado de turno: ${cfg.encargada}.
+——————
+
+Estructurá el informe en párrafos sucesivos en el siguiente orden lógico, sin agregar títulos de sección:
+1. Gestión de Personal y Cobertura de Salón (si hay coberturas o rotaciones)
+2. Desempeño por empleado (describí lo que hizo cada uno de forma fluida en prosa, con evaluación implícita en el tono)
+3. Resolución de Incidencias (si hay incidencias)
+4. Observaciones generales (si hay)
+
+DATOS DEL TURNO:
+
+`;
+
+  const emps = s.empleadosEnTurno || [];
+  emps.forEach(emp => {
+    p += `\nEMPLEADO: ${emp.nombre}${emp.rol?` (${emp.rol})`:''}\n`;
+    if (emp.eval) p += `Evaluación: ${emp.eval}\n`;
+    if (emp.evalComentario) p += `Comentario: ${emp.evalComentario}\n`;
+    const eventos = emp.eventos || [];
+    if (eventos.length) {
+      p += `Eventos registrados:\n`;
+      eventos.forEach(ev => { p += `  - [${ev.tipo}] ${ev.desc} (${ev.hora})\n`; });
+    }
+  });
+
+  const inc = s.incidencias || [];
+  if (inc.length) {
+    p += `\nINCIDENCIAS:\n`;
+    inc.forEach(i => {
+      const empNombre = i.empId ? emps.find(e=>e.id===i.empId)?.nombre || '' : '';
+      p += `- ${i.titulo}${empNombre?` (involucrado: ${empNombre})`:' (general)'}: ${i.desc}\n`;
+    });
+  }
+
+  if (s.obs) p += `\nOBSERVACIONES GENERALES: ${s.obs}\n`;
+
+  p += `\nRedactá el informe en español rioplatense formal. No agregues comentarios ni aclaraciones fuera del informe.`;
+  return p;
+}
+
+function showReport(text, s, cfg) {
+  document.getElementById('reportContent').innerHTML = `
+    <div class="report-container">
+      <div class="report-header">
+        <div>
+          <div style="font-size:15px;font-weight:700">${cfg.local} · ${s.fecha}</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">${cfg.encargada}</div>
+        </div>
+        <span class="tag tag-green"><i class="ti ti-check"></i> Listo</span>
+      </div>
+      <div class="report-body" id="reportText">${escapeHtml(text)}</div>
+      <div class="report-actions">
+        <button class="btn btn-secondary" style="flex:1" onclick="copyReport()"><i class="ti ti-copy"></i> Copiar</button>
+        <button class="btn btn-primary" style="flex:1" onclick="shareReport()"><i class="ti ti-share"></i> Compartir</button>
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <button class="btn btn-secondary btn-full" onclick="resetTurno()"><i class="ti ti-refresh"></i> Iniciar nuevo turno</button>
+    </div>
+  `;
+}
+
+function escapeHtml(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function copyReport() {
+  const t = document.getElementById('reportText');
+  if (!t) return;
+  navigator.clipboard.writeText(t.textContent).then(() => showToast('Informe copiado'));
+}
+
+function shareReport() {
+  const t = document.getElementById('reportText');
+  if (!t) return;
+  if (navigator.share) {
+    navigator.share({ title: 'Informe laboral', text: t.textContent });
+  } else {
+    copyReport();
+  }
+}
+
+function saveToHistorial(text, s) {
+  const h = getHistorial();
+  h.push({
+    fecha: s.fecha,
+    texto: text,
+    empleados: (s.empleadosEnTurno||[]).length,
+    incidencias: (s.incidencias||[]).length,
+    ts: Date.now()
+  });
+  setHistorial(h);
+  updateHistorialList();
+}
+
+// ─── HISTORIAL DETALLE ────────────────────────────────────────────────────────
+function showHistorialDetalle(idx) {
+  const h = getHistorial();
+  const item = h[idx];
+  if (!item) return;
+  
+  document.getElementById('historialDetalle').innerHTML = `
+    <div class="report-container">
+      <div class="report-header">
+        <div>
+          <div style="font-size:15px;font-weight:700">${item.fecha}</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">${item.empleados} empleados · ${item.incidencias} incidencias</div>
+        </div>
+        <button class="icon-btn danger" onclick="deleteHistorial(${idx})" title="Eliminar"><i class="ti ti-trash"></i></button>
+      </div>
+      <div class="report-body" id="historialBodyText">${escapeHtml(item.texto)}</div>
+      <div class="report-actions">
+        <button class="btn btn-secondary btn-full" onclick="copyHistorial(${idx})"><i class="ti ti-copy"></i> Copiar informe</button>
+      </div>
+    </div>
+  `;
+  openSubpage('subpage-historial');
+}
+
+async function deleteHistorial(idx) {
+  const ok = await showCustomConfirm('¿Eliminar este informe del historial?');
+  if (!ok) return;
+  const h = getHistorial();
+  h.splice(idx, 1);
+  setHistorial(h);
+  updateHistorialList();
+  closeSubpage('subpage-historial');
+  showToast('Informe eliminado');
+}
+
+function copyHistorial(idx) {
+  const h = getHistorial();
+  navigator.clipboard.writeText(h[idx].texto).then(() => showToast('Copiado'));
+}
+
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+function renderConfig() {
+  const c = getConfig();
+  document.getElementById('cfgLocalDisplay').textContent = c.local;
+  document.getElementById('cfgEncargadaDisplay').textContent = c.encargada;
+  // Mask the API Key completely for security and censorship
+  document.getElementById('cfgGroqKey').value = c.groqKey ? '••••••••••••••••••••••••' : '';
+  
+  // Render active theme status in display
+  const theme = localStorage.getItem('appTheme') || 'dark';
+  applyTheme(theme);
+  
+  renderEmpListConfig();
+}
+
+function saveGroqKey() {
+  // Disabled to prevent modifying the key from the UI
+}
+
+function toggleTheme() {
+  const currentTheme = localStorage.getItem('appTheme') || 'dark';
+  const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('appTheme', newTheme);
+  applyTheme(newTheme);
+}
+
+function applyTheme(theme) {
+  const body = document.body;
+  const btn = document.getElementById('themeToggleBtn');
+  const btnTop = document.getElementById('themeToggleBtnTop');
+  const display = document.getElementById('cfgTemaDisplay');
+  
+  if (theme === 'light') {
+    body.classList.add('light-theme');
+    if (display) display.textContent = 'Claro';
+    if (btn) btn.innerHTML = '<i class="ti ti-moon"></i>';
+    if (btnTop) btnTop.innerHTML = '<i class="ti ti-moon"></i>';
+  } else {
+    body.classList.remove('light-theme');
+    if (display) display.textContent = 'Oscuro';
+    if (btn) btn.innerHTML = '<i class="ti ti-sun"></i>';
+    if (btnTop) btnTop.innerHTML = '<i class="ti ti-sun"></i>';
+  }
+}
+
+function editConfig(key) {
+  const c = getConfig();
+  const labels = { local: 'Nombre del local', encargada: 'Encargada de turno' };
+  document.getElementById('modalConfigTitle').textContent = `Editar ${labels[key].toLowerCase()}`;
+  document.getElementById('modalConfigLabel').textContent = labels[key];
+  document.getElementById('modalConfigInput').value = c[key] || '';
+  document.getElementById('modalConfigKey').value = key;
+  document.getElementById('modalConfig').classList.add('open');
+  setTimeout(() => document.getElementById('modalConfigInput').select(), 300);
+}
+
+function saveConfigEdit() {
+  const key = document.getElementById('modalConfigKey').value;
+  const val = document.getElementById('modalConfigInput').value.trim();
+  if (!val) { showToast('El campo no puede estar vacío'); return; }
+  const c = getConfig();
+  c[key] = val;
+  setConfig(c);
+  closeModal('modalConfig');
+  renderConfig();
+  showToast('Guardado');
+}
+
+function renderEmpListConfig() {
+  const emps = getEmpleados();
+  const el = document.getElementById('empListConfig');
+  if (!emps.length) {
+    el.innerHTML = '<div style="font-size:13px;color:var(--text-secondary);padding:12px 0">No hay empleados guardados</div>';
+    return;
+  }
+  el.innerHTML = emps.map((e, i) => `
+    <div class="emp-row">
+      <div class="avatar ${AVATAR_CLASSES[e.color % AVATAR_CLASSES.length]}" style="width:36px;height:36px;font-size:12px">${e.nombre.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase()}</div>
+      <div class="emp-row-name">
+        <div style="font-size:14px;font-weight:600">${e.nombre}</div>
+        <div style="font-size:11px;color:var(--text-secondary)">${e.rol || ''}</div>
+      </div>
+      <div class="emp-row-actions">
+        <button class="icon-btn" onclick="editEmpleadoConfig(${i})"><i class="ti ti-edit"></i></button>
+        <button class="icon-btn danger" onclick="deleteEmpleadoConfig(${i})"><i class="ti ti-trash"></i></button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function showAddEmpleadoConfig() {
+  closeModal('modalEmpleado');
+  
+  const form = document.getElementById('modalEmpleadoForm');
+  document.getElementById('modalEmpTitle').textContent = 'Crear empleado';
+  
+  form.innerHTML = `
+    <div class="form-group">
+      <label>Nombre completo</label>
+      <input type="text" id="empNombre" placeholder="Ej: Agustín Flores">
+    </div>
+    <div class="form-group">
+      <label>Rol / Puesto</label>
+      <input type="text" id="empRol" placeholder="Ej: Repositor, Cajero...">
+    </div>
+    <input type="hidden" id="empEditId">
+    <div class="modal-actions">
+      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('modalEmpleado')">Cancelar</button>
+      <button class="btn btn-primary" style="flex:2" onclick="saveEmpleado()"><i class="ti ti-check"></i> Guardar</button>
+    </div>
+  `;
+  
+  document.getElementById('modalEmpleado').classList.add('open');
+  setTimeout(() => document.getElementById('empNombre').focus(), 300);
+}
+
+function editEmpleadoConfig(idx) {
+  const emps = getEmpleados();
+  const e = emps[idx];
+  
+  const form = document.getElementById('modalEmpleadoForm');
+  document.getElementById('modalEmpTitle').textContent = 'Editar empleado';
+  
+  form.innerHTML = `
+    <div class="form-group">
+      <label>Nombre completo</label>
+      <input type="text" id="empNombre" value="${e.nombre}" placeholder="Ej: Agustín Flores">
+    </div>
+    <div class="form-group">
+      <label>Rol / Puesto</label>
+      <input type="text" id="empRol" value="${e.rol || ''}" placeholder="Ej: Repositor, Cajero...">
+    </div>
+    <input type="hidden" id="empEditId" value="${e.id}">
+    <div class="modal-actions">
+      <button class="btn btn-secondary" style="flex:1" onclick="closeModal('modalEmpleado')">Cancelar</button>
+      <button class="btn btn-primary" style="flex:2" onclick="saveEmpleado()"><i class="ti ti-check"></i> Guardar</button>
+    </div>
+  `;
+  
+  document.getElementById('modalEmpleado').classList.add('open');
+}
+
+async function deleteEmpleadoConfig(idx) {
+  const emps = getEmpleados();
+  const ok = await showCustomConfirm(`¿Eliminar a ${emps[idx].nombre}?`);
+  if (!ok) return;
+  emps.splice(idx, 1);
+  setEmpleados(emps);
+  renderEmpListConfig();
+  showToast('Empleado eliminado');
+}
+
+function saveEmpleado() {
+  const nombre = document.getElementById('empNombre').value.trim();
+  const rol = document.getElementById('empRol').value.trim();
+  const editId = document.getElementById('empEditId').value;
+  if (!nombre) { showToast('Escribe el nombre'); return; }
+  
+  let emps = getEmpleados();
+  if (editId) {
+    const idx = emps.findIndex(e => e.id === editId);
+    if (idx >= 0) { emps[idx].nombre = nombre; emps[idx].rol = rol; }
+  } else {
+    const color = emps.length;
+    emps.push({ id: 'e' + Date.now(), nombre, rol, color });
+  }
+  setEmpleados(emps);
+  closeModal('modalEmpleado');
+  renderEmpListConfig();
+  
+  // Also refresh current active shift page if we were on it
+  if (currentPageIndex === 0) renderTurno();
+  
+  showToast(editId ? 'Empleado actualizado' : 'Empleado guardado');
+}
+
+// ─── RESET TURNO ─────────────────────────────────────────────────────────────
+async function resetTurno() {
+  const ok = await showCustomConfirm('¿Iniciar un nuevo turno? Se limpiarán todos los datos actuales.');
+  if (!ok) return;
+  const s = { fecha: new Date().toLocaleDateString('es-AR'), empleadosEnTurno: [], incidencias: [], obs: '' };
+  setState(s);
+  closeSubpage('subpage-informe');
+  navTo('turno');
+  renderAll();
+  showToast('Nuevo turno iniciado');
+}
+
+async function resetApp() {
+  const ok = await showCustomConfirm('¿Restablecer la aplicación de fábrica? Se borrarán todos los datos, empleados e historial, pero se conservará tu API Key.');
+  if (!ok) return;
+  const configBackup = localStorage.getItem('turnoConfig');
+  localStorage.clear();
+  if (configBackup) {
+    localStorage.setItem('turnoConfig', configBackup);
+  }
+  localStorage.setItem('appInitialized', 'true'); // Prevent seeding default employees again
+  location.reload();
+}
+
+// ─── MODAL HELPERS ────────────────────────────────────────────────────────────
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+// ─── TOAST ───────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ─── CUSTOM CONFIRM DIALOG ───────────────────────────────────────────────────
+function showCustomConfirm(message) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('customConfirmModal');
+    const msgEl = document.getElementById('confirmMessage');
+    const acceptBtn = document.getElementById('confirmAcceptBtn');
+    const cancelBtn = document.getElementById('confirmCancelBtn');
+    
+    msgEl.textContent = message;
+    modal.classList.add('open');
+    
+    const cleanup = (value) => {
+      modal.classList.remove('open');
+      acceptBtn.onclick = null;
+      cancelBtn.onclick = null;
+      resolve(value);
+    };
+    
+    acceptBtn.onclick = () => cleanup(true);
+    cancelBtn.onclick = () => cleanup(false);
+  });
+}
+
+// ─── PHONE GESTURES IMPLEMENTATION ───────────────────────────────────────────
+function setupSwipeGestures() {
+  const slider = document.getElementById('pagesSlider');
+  let startX = 0;
+  let startY = 0;
+  let isSwiping = false;
+
+  slider.addEventListener('touchstart', e => {
+    // Prevent swipe navigation if user is touching a text area, input, select, or swiping a card
+    if (e.target.closest('input') || 
+        e.target.closest('textarea') || 
+        e.target.closest('select') || 
+        e.target.closest('.swipe-card-content') ||
+        document.querySelector('.modal-overlay.open')) {
+      return;
+    }
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    isSwiping = true;
+  }, { passive: true });
+
+  slider.addEventListener('touchmove', e => {
+    if (!isSwiping) return;
+    
+    let diffX = e.touches[0].clientX - startX;
+    let diffY = e.touches[0].clientY - startY;
+
+    // If scrolling vertically, cancel swiping gesture
+    if (Math.abs(diffY) > Math.abs(diffX) && Math.abs(diffY) > 10) {
+      isSwiping = false;
+    }
+  }, { passive: true });
+
+  slider.addEventListener('touchend', e => {
+    if (!isSwiping) return;
+    isSwiping = false;
+    
+    let endX = e.changedTouches[0].clientX;
+    let diffX = startX - endX;
+
+    if (Math.abs(diffX) > 75) {
+      if (diffX > 0 && currentPageIndex < PAGES.length - 1) {
+        // Swipe Left: Next Page
+        navTo(PAGES[currentPageIndex + 1]);
+      } else if (diffX < 0 && currentPageIndex > 0) {
+        // Swipe Right: Prev Page
+        navTo(PAGES[currentPageIndex - 1]);
+      }
+    }
+  }, { passive: true });
+}
+
+// DRAG-TO-DISMISS MODALS
+function setupModalDismissGestures() {
+  const overlays = document.querySelectorAll('.modal-overlay');
+  
+  overlays.forEach(overlay => {
+    const modal = overlay.querySelector('.modal');
+    const handle = modal.querySelector('.modal-handle-wrapper');
+    if (!handle) return;
+    
+    let startY = 0;
+    let currentY = 0;
+    let isDragging = false;
+    
+    handle.addEventListener('touchstart', e => {
+      startY = e.touches[0].clientY;
+      isDragging = true;
+      modal.style.transition = 'none';
+    }, { passive: true });
+    
+    handle.addEventListener('touchmove', e => {
+      if (!isDragging) return;
+      currentY = e.touches[0].clientY;
+      let deltaY = currentY - startY;
+      
+      // Only allow dragging downwards
+      if (deltaY > 0) {
+        modal.style.transform = `translateY(${deltaY}px)`;
+      }
+    }, { passive: true });
+    
+    handle.addEventListener('touchend', e => {
+      if (!isDragging) return;
+      isDragging = false;
+      modal.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)';
+      
+      let deltaY = e.changedTouches[0].clientY - startY;
+      
+      if (deltaY > 120) {
+        // Dismiss
+        modal.style.transform = 'translateY(100%)';
+        setTimeout(() => {
+          overlay.classList.remove('open');
+          modal.style.transform = 'translateY(0)';
+        }, 200);
+      } else {
+        // Snap back
+        modal.style.transform = 'translateY(0)';
+      }
+    }, { passive: true });
+  });
+}
+
+// SWIPE CARD TO REMOVE GESTURE
+function setupCardSwipeGestures() {
+  const cards = document.querySelectorAll('.swipe-card-content');
+  
+  cards.forEach(card => {
+    let startX = 0;
+    let startY = 0;
+    let isDraggingCard = false;
+    const wrapper = card.closest('.swipe-item-wrapper');
+    const actionBg = wrapper.querySelector('.swipe-background-actions');
+    const index = parseInt(card.id.split('_')[1]);
+    
+    card.addEventListener('touchstart', e => {
+      // Prevent swipe-to-delete conflicts if editing/clicking nested controls
+      if (e.target.closest('button') || e.target.closest('a') || e.target.closest('.event-item')) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      isDraggingCard = true;
+      card.style.transition = 'none';
+      actionBg.style.opacity = '1';
+    }, { passive: true });
+    
+    card.addEventListener('touchmove', e => {
+      if (!isDraggingCard) return;
+      let currentX = e.touches[0].clientX;
+      let currentY = e.touches[0].clientY;
+      let deltaX = currentX - startX;
+      let deltaY = currentY - startY;
+      
+      // Cancel card drag if user drags vertically
+      if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 8) {
+        isDraggingCard = false;
+        card.style.transition = 'transform 0.2s ease';
+        card.style.transform = 'translateX(0)';
+        actionBg.style.opacity = '0';
+        return;
+      }
+      
+      // Only allow swiping to the left
+      if (deltaX < 0) {
+        card.style.transform = `translateX(${deltaX}px)`;
+      }
+    }, { passive: true });
+    
+    card.addEventListener('touchend', e => {
+      if (!isDraggingCard) return;
+      isDraggingCard = false;
+      card.style.transition = 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)';
+      
+      let deltaX = e.changedTouches[0].clientX - startX;
+      
+      if (deltaX < -140) {
+        // Action triggered: remove employee from shift
+        card.style.transform = 'translateX(-100%)';
+        setTimeout(() => {
+          removeEmpFromTurno(index);
+        }, 200);
+      } else {
+        // Snap back
+        card.style.transform = 'translateX(0)';
+        setTimeout(() => {
+          actionBg.style.opacity = '0';
+        }, 200);
+      }
+    }, { passive: true });
+  });
+}
+
+// ─── SERVICE WORKER ───────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
