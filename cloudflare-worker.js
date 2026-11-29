@@ -36,12 +36,14 @@ class UpstreamHttpError extends Error {
 
 const PROVIDERS = {
   groq: {
+    enabled: true,
     url: 'https://api.groq.com/openai/v1/chat/completions',
     model: 'openai/gpt-oss-120b',
     secretName: 'GROQ_API_KEY',
     timeoutMs: UPSTREAM_TIMEOUT_MS,
   },
   gemini: {
+    enabled: false,
     url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',
     model: 'gemini-3.8-flash',
     secretName: 'GEMINI_API_KEY',
@@ -346,7 +348,15 @@ export default {
 
     if (typeof provider !== 'string' || !Object.prototype.hasOwnProperty.call(PROVIDERS, provider)) {
       return jsonResponse(
-        { error: 'Proveedor inválido. Valores permitidos: groq, gemini.' },
+        { error: 'Proveedor inválido. Proveedor activo: groq.' },
+        400,
+        origin
+      );
+    }
+
+    if (!PROVIDERS[provider].enabled) {
+      return jsonResponse(
+        { error: 'El proveedor Gemini está temporalmente deshabilitado. Usá Groq.' },
         400,
         origin
       );
