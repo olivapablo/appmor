@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit" async defer></script>
 <style>
   :root {
     --bg: #070814; /* Velvet Midnight Indigo */
@@ -778,6 +779,8 @@
           <textarea id="obsGenerales" rows="3" placeholder="Comentarios o notas adicionales..." oninput="handleObsInput(this.value)" onblur="flushCierreDrafts()"></textarea>
         </div>
         
+        <div id="turnstileWidget" style="display:flex;justify-content:center;margin-bottom:14px;"></div>
+
         <button class="btn btn-primary btn-full" id="btnGenerar" onclick="generarInforme()" style="margin-bottom:24px">
           <i class="ti ti-sparkles"></i> Generar informe con IA
         </button>
@@ -811,12 +814,12 @@
         
         <div class="section-title">Servicio IA</div>
         <div class="card">
-          <div class="settings-row" style="border-bottom:none;padding-bottom:0;padding-top:0">
-            <div style="flex:1">
-              <div class="settings-label">API Key de Groq</div>
-              <div class="settings-sub" id="cfgGroqKeyDisplay">No configurada</div>
-            </div>
-            <span class="settings-action" onclick="editConfig('groqKey')"><i class="ti ti-edit"></i></span>
+          <div class="form-group" style="margin-bottom:0">
+            <label for="cfgProvider">Proveedor de IA</label>
+            <select id="cfgProvider" onchange="saveProvider(this.value)">
+              <option value="groq">Groq</option>
+              <option value="gemini">Gemini</option>
+            </select>
           </div>
         </div>
         
@@ -1009,9 +1012,70 @@ function getState() {
 function setState(s) {
   safeSetJSON('turnoState', s);
 }
+const WORKER_URL = 'https://appmor-api.pabloliva1999.workers.dev';
+const TURNSTILE_SITE_KEY = '0x4AAAAAAGY0mpn-I7lI5-xz';
+const VALID_PROVIDERS = ['groq', 'gemini'];
+
+let turnstileToken = '';
+let turnstileWidgetId = null;
+
+function initTurnstileWidget() {
+  const container = document.getElementById('turnstileWidget');
+  if (!container || turnstileWidgetId !== null || !window.turnstile || typeof window.turnstile.render !== 'function') {
+    return;
+  }
+  const theme = (localStorage.getItem('appTheme') || 'dark') === 'light' ? 'light' : 'dark';
+  turnstileWidgetId = window.turnstile.render(container, {
+    sitekey: TURNSTILE_SITE_KEY,
+    theme,
+    callback: (token) => {
+      turnstileToken = typeof token === 'string' ? token : '';
+    },
+    'expired-callback': () => {
+      turnstileToken = '';
+    },
+    'error-callback': () => {
+      turnstileToken = '';
+    },
+  });
+}
+
+window.onTurnstileLoad = initTurnstileWidget;
+
+function resetTurnstileWidget() {
+  turnstileToken = '';
+  if (window.turnstile && turnstileWidgetId !== null && typeof window.turnstile.reset === 'function') {
+    try {
+      window.turnstile.reset(turnstileWidgetId);
+    } catch (_) {}
+  }
+}
+
 function getConfig() {
-  const def = { local: 'Suc San Juan', encargada: 'Marianela Armando', groqKey: '' };
-  return Object.assign(def, safeGetJSON('turnoConfig', {}));
+  const def = { local: 'Suc San Juan', encargada: 'Marianela Armando', provider: 'groq' };
+  const stored = safeGetJSON('turnoConfig', {});
+  const cfg = Object.assign(def, stored);
+  if (Object.prototype.hasOwnProperty.call(cfg, 'groqKey')) {
+    delete cfg.groqKey;
+  }
+  if (!VALID_PROVIDERS.includes(cfg.provider)) {
+    cfg.provider = 'groq';
+  }
+  return cfg;
+}
+function cleanupLegacyApiKeys() {
+  try {
+    const raw = localStorage.getItem('turnoConfig');
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && Object.prototype.hasOwnProperty.call(parsed, 'groqKey')) {
+      delete parsed.groqKey;
+      if (!VALID_PROVIDERS.includes(parsed.provider)) {
+        parsed.provider = 'groq';
+      }
+      safeSetJSON('turnoConfig', parsed);
+    }
+  } catch (_) {}
 }
 function setConfig(c) {
   safeSetJSON('turnoConfig', c);
@@ -1058,13 +1122,15 @@ document.addEventListener('DOMContentLoaded', () => {
   setupSwipeGestures();
   setupModalDismissGestures();
   
-  // Load configurations
+  // Load configurations and purge any legacy API key from localStorage
+  cleanupLegacyApiKeys();
   let c = getConfig();
 
   renderAll();
   updateTopbarFecha();
   updateHistorialList();
   applyTheme(localStorage.getItem('appTheme') || 'dark');
+  initTurnstileWidget();
 });
 
 function updateTopbarFecha() {
@@ -1567,14 +1633,14 @@ function renderReportError(msg) {
 async function generarInforme() {
   if (isGeneratingReport) return;
 
-  const cfg = getConfig();
-  if (!cfg.groqKey) {
-    showToast('Configura la API Key de Groq en Ajustes');
-    navTo('config');
+  if (!turnstileToken) {
+    showToast('Completá la verificación de seguridad');
     return;
   }
 
+  const cfg = getConfig();
   const btnGenerar = document.getElementById('btnGenerar');
+  const currentTurnstileToken = turnstileToken;
   isGeneratingReport = true;
   if (btnGenerar) btnGenerar.disabled = true;
 
@@ -1593,126 +1659,36 @@ async function generarInforme() {
     `;
 
     const prompt = buildPrompt(s, cfg);
+    const provider = VALID_PROVIDERS.includes(cfg.provider) ? cfg.provider : 'groq';
 
-    // Dynamic routing: detect if xAI, Gemini, or Groq key
-    const isXAI = cfg.groqKey.startsWith('xai-');
-    const isGemini = cfg.groqKey.startsWith('AIzaSy') || cfg.groqKey.startsWith('AQ');
-
-    let apiUrl = 'https://api.groq.com/openai/v1/chat/completions';
-    let modelName = 'llama-3.3-70b-versatile';
-
-    if (isXAI) {
-      apiUrl = 'https://api.x.ai/v1/chat/completions';
-      modelName = 'grok-beta';
-      try {
-        const modelsResp = await fetchWithTimeout('https://api.x.ai/v1/models', {
-          method: 'GET',
-          headers: { 'Authorization': `Bearer ${cfg.groqKey}` }
-        }, 8000);
-        if (modelsResp.ok) {
-          const modelsData = await modelsResp.json();
-          if (modelsData && modelsData.data && modelsData.data.length > 0) {
-            const grokModel = modelsData.data.find(m => m.id && m.id.toLowerCase().includes('grok'));
-            if (grokModel) {
-              modelName = grokModel.id;
-            }
-          }
-        }
-      } catch (err) {
-        console.warn("Could not query xAI models list, using default:", err);
-      }
-    }
-
-    if (isGemini) {
-      let geminiModelName = 'gemini-1.5-flash';
-      try {
-        const modelsResp = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models', {
-          method: 'GET',
-          headers: { 'x-goog-api-key': cfg.groqKey }
-        }, 8000);
-        if (modelsResp.ok) {
-          const modelsData = await modelsResp.json();
-          if (modelsData && modelsData.models && modelsData.models.length > 0) {
-            const geminiModel = modelsData.models.find(m =>
-              m.name &&
-              m.name.toLowerCase().includes('gemini') &&
-              Array.isArray(m.supportedGenerationMethods) &&
-              m.supportedGenerationMethods.includes('generateContent')
-            );
-            if (geminiModel) {
-              geminiModelName = geminiModel.name.startsWith('models/')
-                ? geminiModel.name.substring(7)
-                : geminiModel.name;
-            }
-          }
-        }
-      } catch (err) {
-        console.warn("Could not query Gemini models list, using default:", err);
-      }
-
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModelName)}:generateContent`;
-      const resp = await fetchWithTimeout(geminiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.groqKey },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.7 }
-        })
-      }, 30000);
-
-      if (!resp.ok) {
-        let errText = `Error ${resp.status} ${resp.statusText || ''}`;
-        try {
-          const errJson = await resp.json();
-          if (errJson.error) {
-            errText = errJson.error.message || JSON.stringify(errJson.error);
-          }
-        } catch (_) {}
-        throw new Error(errText);
-      }
-
-      const data = await resp.json();
-      const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0]
-        ? data.candidates[0].content.parts[0].text
-        : null;
-
-      if (!text) throw new Error("No se recibió respuesta del modelo Gemini.");
-
-      showReport(text, s, cfg);
-      saveToHistorial(text, s);
-      return;
-    }
-
-    const resp = await fetchWithTimeout(apiUrl, {
+    const resp = await fetchWithTimeout(WORKER_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cfg.groqKey}` },
-      body: JSON.stringify({
-        model: modelName,
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.7,
-        max_tokens: 2000
-      })
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Turnstile-Token': currentTurnstileToken,
+      },
+      body: JSON.stringify({ provider, prompt })
     }, 30000);
 
     if (!resp.ok) {
-      let errText = `Error ${resp.status} ${resp.statusText || ''}`;
+      let errText = `Error ${resp.status} ${resp.statusText || ''}`.trim();
       try {
         const errJson = await resp.json();
-        if (errJson.error) {
+        if (errJson && errJson.error) {
           errText = typeof errJson.error === 'object'
             ? (errJson.error.message || JSON.stringify(errJson.error))
             : errJson.error;
+        } else if (errJson && errJson.message) {
+          errText = errJson.message;
         }
       } catch (_) {}
       throw new Error(errText);
     }
 
     const data = await resp.json();
-    const text = data.choices && data.choices[0] && data.choices[0].message
-      ? data.choices[0].message.content
-      : null;
+    const text = data && typeof data.text === 'string' ? data.text.trim() : '';
 
-    if (!text) throw new Error("No se recibió respuesta del modelo.");
+    if (!text) throw new Error('No se recibió respuesta del servicio de IA.');
 
     showReport(text, s, cfg);
     saveToHistorial(text, s);
@@ -1721,6 +1697,7 @@ async function generarInforme() {
   } finally {
     isGeneratingReport = false;
     if (btnGenerar) btnGenerar.disabled = false;
+    resetTurnstileWidget();
   }
 }
 
@@ -1912,10 +1889,9 @@ function renderConfig() {
   const c = getConfig();
   document.getElementById('cfgLocalDisplay').textContent = c.local;
   document.getElementById('cfgEncargadaDisplay').textContent = c.encargada;
-  // Mask the API Key completely for security and censorship
-  const keyDisplay = document.getElementById('cfgGroqKeyDisplay');
-  if (keyDisplay) {
-    keyDisplay.textContent = c.groqKey ? '••••••••' + c.groqKey.slice(-4) : 'No configurada';
+  const providerSelect = document.getElementById('cfgProvider');
+  if (providerSelect) {
+    providerSelect.value = c.provider || 'groq';
   }
   
   // Render active theme status in display
@@ -1925,8 +1901,12 @@ function renderConfig() {
   renderEmpListConfig();
 }
 
-function saveGroqKey() {
-  // Disabled to prevent modifying the key from the UI
+function saveProvider(val) {
+  const provider = VALID_PROVIDERS.includes(val) ? val : 'groq';
+  const c = getConfig();
+  c.provider = provider;
+  setConfig(c);
+  showToast('Proveedor actualizado');
 }
 
 function toggleTheme() {
@@ -1957,29 +1937,18 @@ function applyTheme(theme) {
 
 function editConfig(key) {
   const c = getConfig();
-  const labels = { local: 'Nombre del local', encargada: 'Encargada de turno', groqKey: 'API Key de Groq' };
+  const labels = { local: 'Nombre del local', encargada: 'Encargada de turno' };
+  if (!labels[key]) return;
   document.getElementById('modalConfigTitle').textContent = `Editar ${labels[key].toLowerCase()}`;
   document.getElementById('modalConfigLabel').textContent = labels[key];
   const input = document.getElementById('modalConfigInput');
   document.getElementById('modalConfigKey').value = key;
-  if (key === 'groqKey') {
-    input.type = 'password';
-    input.value = '';
-    input.placeholder = c.groqKey ? '••••••••' + c.groqKey.slice(-4) + ' (ingresá nueva clave)' : 'Pegá tu API Key';
-  } else {
-    input.type = 'text';
-    input.value = c[key] || '';
-    input.placeholder = '';
-  }
+  input.type = 'text';
+  input.value = c[key] || '';
+  input.placeholder = '';
   
   document.getElementById('modalConfig').classList.add('open');
-  setTimeout(() => {
-    if (key === 'groqKey') {
-      input.focus();
-    } else {
-      input.select();
-    }
-  }, 300);
+  setTimeout(() => input.select(), 300);
 }
 
 function saveConfigEdit() {
@@ -2116,7 +2085,7 @@ async function resetTurno() {
 }
 
 async function resetApp() {
-  const ok = await showCustomConfirm('¿Restablecer la aplicación de fábrica? Se borrarán todos los datos, empleados e historial, pero se conservará tu API Key.');
+  const ok = await showCustomConfirm('¿Restablecer la aplicación de fábrica? Se borrarán todos los datos, empleados e historial, pero se conservará la configuración del local y proveedor.');
   if (!ok) return;
   const configBackup = localStorage.getItem('turnoConfig');
   localStorage.clear();
