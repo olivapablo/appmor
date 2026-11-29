@@ -980,30 +980,53 @@
 // Avatars color helper matches index 1-5 CSS classes
 const AVATAR_CLASSES = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5'];
 
+function safeGetJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (parsed === null || typeof parsed !== 'object') return fallback;
+    if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
+    if (!Array.isArray(fallback) && Array.isArray(parsed)) return fallback;
+    return parsed;
+  } catch (err) {
+    console.warn(`Datos corruptos en localStorage (${key}), usando valores predeterminados:`, err);
+    return fallback;
+  }
+}
+function safeSetJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (err) {
+    console.error(`Error guardando ${key} en localStorage:`, err);
+    showToast('Error al guardar datos localmente');
+  }
+}
+
 function getState() {
-  return JSON.parse(localStorage.getItem('turnoState') || '{}');
+  return safeGetJSON('turnoState', {});
 }
 function setState(s) {
-  localStorage.setItem('turnoState', JSON.stringify(s));
+  safeSetJSON('turnoState', s);
 }
 function getConfig() {
   const def = { local: 'Suc San Juan', encargada: 'Marianela Armando', groqKey: '' };
-  return Object.assign(def, JSON.parse(localStorage.getItem('turnoConfig') || '{}'));
+  return Object.assign(def, safeGetJSON('turnoConfig', {}));
 }
 function setConfig(c) {
-  localStorage.setItem('turnoConfig', JSON.stringify(c));
+  safeSetJSON('turnoConfig', c);
 }
 function getEmpleados() {
-  return JSON.parse(localStorage.getItem('empleados') || '[]');
+  return safeGetJSON('empleados', []);
 }
 function setEmpleados(e) {
-  localStorage.setItem('empleados', JSON.stringify(e));
+  safeSetJSON('empleados', e);
 }
 function getHistorial() {
-  return JSON.parse(localStorage.getItem('historial') || '[]');
+  return safeGetJSON('historial', []);
 }
 function setHistorial(h) {
-  localStorage.setItem('historial', JSON.stringify(h));
+  safeSetJSON('historial', h);
 }
 
 let currentEventoEmpId = null;
@@ -1100,8 +1123,8 @@ function updateHistorialList() {
   
   container.innerHTML = h.slice().reverse().map((item, i) => `
     <div class="history-item" onclick="showHistorialDetalle(${h.length - 1 - i})">
-      <div class="history-date">${item.fecha}</div>
-      <div class="history-meta">${item.empleados} empleados · ${item.incidencias} incidencias</div>
+      <div class="history-date">${escapeHtml(item.fecha)}</div>
+      <div class="history-meta">${Number(item.empleados) || 0} empleados · ${Number(item.incidencias) || 0} incidencias</div>
     </div>
   `).join('');
 }
@@ -1156,10 +1179,10 @@ function renderTurno() {
       </div>
       <div class="swipe-card-content" id="empCardContent_${idx}">
         <div class="card-header" style="margin-bottom: ${eventos.length ? '12px' : '0'}">
-          <div class="avatar ${colorClass}">${initials}</div>
+          <div class="avatar ${colorClass}">${escapeHtml(initials)}</div>
           <div>
-            <div class="card-name">${emp.nombre}</div>
-            <div class="card-role">${emp.rol || ''}</div>
+            <div class="card-name">${escapeHtml(emp.nombre)}</div>
+            <div class="card-role">${escapeHtml(emp.rol || '')}</div>
           </div>
           <div class="card-actions">
             <button class="icon-btn danger" onclick="removeEmpFromTurno(${idx})" title="Quitar"><i class="ti ti-user-minus"></i></button>
@@ -1170,9 +1193,9 @@ function renderTurno() {
             ${eventos.map((ev, ei) => `
               <div class="event-item">
                 <div class="event-dot ${getEventDot(ev.tipo)}"></div>
-                <div class="event-text">${ev.desc}</div>
+                <div class="event-text">${escapeHtml(ev.desc)}</div>
                 <div style="display:flex;align-items:center;gap:6px">
-                  <span class="event-time">${ev.hora}</span>
+                  <span class="event-time">${escapeHtml(ev.hora)}</span>
                   <button class="event-delete" onclick="deleteEvento(${idx},${ei})"><i class="ti ti-x"></i></button>
                 </div>
               </div>
@@ -1216,11 +1239,11 @@ function showAddEmpleado() {
     html += `
       <div style="max-height: 250px; overflow-y: auto; margin-bottom: 16px;">
         ${disponibles.map(e => `
-          <button onclick="addEmpToTurno('${e.id}')" style="display:flex;align-items:center;gap:12px;width:100%;padding:12px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;margin-bottom:8px;color:var(--text-primary); text-align:left;">
-            <div class="avatar ${AVATAR_CLASSES[e.color % AVATAR_CLASSES.length]}" style="width:36px;height:36px;font-size:13px">${e.nombre.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase()}</div>
+          <button onclick="addEmpToTurno('${escapeHtml(e.id)}')" style="display:flex;align-items:center;gap:12px;width:100%;padding:12px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;margin-bottom:8px;color:var(--text-primary); text-align:left;">
+            <div class="avatar ${AVATAR_CLASSES[e.color % AVATAR_CLASSES.length]}" style="width:36px;height:36px;font-size:13px">${escapeHtml(e.nombre.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>
             <div>
-              <div style="font-size:14px;font-weight:600">${e.nombre}</div>
-              <div style="font-size:11px;color:var(--text-secondary)">${e.rol || ''}</div>
+              <div style="font-size:14px;font-weight:600">${escapeHtml(e.nombre)}</div>
+              <div style="font-size:11px;color:var(--text-secondary)">${escapeHtml(e.rol || '')}</div>
             </div>
           </button>
         `).join('')}
@@ -1323,7 +1346,10 @@ function showAddIncidencia() {
   const sel = document.getElementById('incEmpleado');
   sel.innerHTML = '<option value="">— General (sin empleado específico) —</option>';
   (s.empleadosEnTurno || []).forEach(e => {
-    sel.innerHTML += `<option value="${e.id}">${e.nombre}</option>`;
+    const opt = document.createElement('option');
+    opt.value = e.id;
+    opt.textContent = e.nombre;
+    sel.appendChild(opt);
   });
   document.getElementById('modalIncidencia').classList.add('open');
   setTimeout(() => document.getElementById('incTitulo').focus(), 300);
@@ -1369,9 +1395,9 @@ function renderCierre() {
       return `
       <div class="eval-card">
         <div class="eval-header">
-          <div class="avatar ${colorClass}">${initials}</div>
+          <div class="avatar ${colorClass}">${escapeHtml(initials)}</div>
           <div>
-            <div class="card-name">${emp.nombre}</div>
+            <div class="card-name">${escapeHtml(emp.nombre)}</div>
             <div class="card-role">${(emp.eventos || []).length} evento(s)</div>
           </div>
         </div>
@@ -1380,7 +1406,7 @@ function renderCierre() {
           <button class="eval-score-btn ${ev==='regular'?'active-neutral':''}" onclick="setEval(${idx},'regular')">😐 Regular</button>
           <button class="eval-score-btn ${ev==='negativo'?'active-negative':''}" onclick="setEval(${idx},'negativo')">👎 Negativo</button>
         </div>
-        <textarea rows="2" placeholder="Desempeño general..." data-eval-idx="${idx}" oninput="handleEvalComentarioInput(${idx},this.value)" onchange="setEvalComentario(${idx},this.value)" onblur="flushCierreDrafts()">${emp.evalComentario||''}</textarea>
+        <textarea rows="2" placeholder="Desempeño general..." data-eval-idx="${idx}" oninput="handleEvalComentarioInput(${idx},this.value)" onchange="setEvalComentario(${idx},this.value)" onblur="flushCierreDrafts()">${escapeHtml(emp.evalComentario||'')}</textarea>
       </div>
       `;
     }).join('');
@@ -1396,9 +1422,9 @@ function renderCierre() {
       return `
       <div class="incidence-item">
         <div class="incidence-body">
-          <div class="incidence-title">${i.titulo} ${empNombre?`<span class="tag tag-purple">${empNombre}</span>`:''}</div>
-          <div class="incidence-desc">${i.desc}</div>
-          <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">${i.hora}</div>
+          <div class="incidence-title">${escapeHtml(i.titulo)} ${empNombre?`<span class="tag tag-purple">${escapeHtml(empNombre)}</span>`:''}</div>
+          <div class="incidence-desc">${escapeHtml(i.desc)}</div>
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">${escapeHtml(i.hora)}</div>
         </div>
         <button class="incidence-delete" onclick="deleteIncidencia(${idx})"><i class="ti ti-trash"></i></button>
       </div>`;
@@ -1513,92 +1539,127 @@ function setEvalComentario(idx, val) {
   setState(s);
 }
 
+let isGeneratingReport = false;
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error(`La solicitud a la IA excedió el tiempo de espera (${Math.round(timeoutMs / 1000)}s).`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function renderReportError(msg) {
+  document.getElementById('reportContent').innerHTML = `
+    <div class="alert alert-amber"><i class="ti ti-alert-triangle"></i><div>Error: ${escapeHtml(msg)}</div></div>
+    <button class="btn btn-secondary btn-full" onclick="closeSubpage('subpage-informe')">Volver</button>
+  `;
+}
+
 // ─── GENERAR INFORME ─────────────────────────────────────────────────────────
 async function generarInforme() {
+  if (isGeneratingReport) return;
+
   const cfg = getConfig();
   if (!cfg.groqKey) {
     showToast('Configura la API Key de Groq en Ajustes');
     navTo('config');
     return;
   }
-  flushCierreDrafts();
-  let s = getState();
-  s.obs = document.getElementById('obsGenerales').value;
-  setState(s);
 
-  openSubpage('subpage-informe');
-  document.getElementById('reportContent').innerHTML = `
-    <div class="generating">
-      <div class="spinner"></div>
-      <p>Redactando informe con IA...</p>
-    </div>
-  `;
+  const btnGenerar = document.getElementById('btnGenerar');
+  isGeneratingReport = true;
+  if (btnGenerar) btnGenerar.disabled = true;
 
-  const prompt = buildPrompt(s, cfg);
+  try {
+    flushCierreDrafts();
+    let s = getState();
+    s.obs = document.getElementById('obsGenerales').value;
+    setState(s);
 
-  // Dynamic routing: detect if xAI, Gemini, or Groq key
-  const isXAI = cfg.groqKey.startsWith('xai-');
-  const isGemini = cfg.groqKey.startsWith('AIzaSy') || cfg.groqKey.startsWith('AQ');
-  
-  let apiUrl = 'https://api.groq.com/openai/v1/chat/completions';
-  let modelName = 'llama-3.3-70b-versatile';
+    openSubpage('subpage-informe');
+    document.getElementById('reportContent').innerHTML = `
+      <div class="generating">
+        <div class="spinner"></div>
+        <p>Redactando informe con IA...</p>
+      </div>
+    `;
 
-  if (isXAI) {
-    apiUrl = 'https://api.x.ai/v1/chat/completions';
-    modelName = 'grok-beta';
-    try {
-      const modelsResp = await fetch('https://api.x.ai/v1/models', {
-        method: 'GET',
-        headers: { 'Authorization': `Bearer ${cfg.groqKey}` }
-      });
-      if (modelsResp.ok) {
-        const modelsData = await modelsResp.json();
-        if (modelsData && modelsData.data && modelsData.data.length > 0) {
-          // Find any model that contains "grok" in its name
-          const grokModel = modelsData.data.find(m => m.id.toLowerCase().includes('grok'));
-          if (grokModel) {
-            modelName = grokModel.id;
+    const prompt = buildPrompt(s, cfg);
+
+    // Dynamic routing: detect if xAI, Gemini, or Groq key
+    const isXAI = cfg.groqKey.startsWith('xai-');
+    const isGemini = cfg.groqKey.startsWith('AIzaSy') || cfg.groqKey.startsWith('AQ');
+
+    let apiUrl = 'https://api.groq.com/openai/v1/chat/completions';
+    let modelName = 'llama-3.3-70b-versatile';
+
+    if (isXAI) {
+      apiUrl = 'https://api.x.ai/v1/chat/completions';
+      modelName = 'grok-beta';
+      try {
+        const modelsResp = await fetchWithTimeout('https://api.x.ai/v1/models', {
+          method: 'GET',
+          headers: { 'Authorization': `Bearer ${cfg.groqKey}` }
+        }, 8000);
+        if (modelsResp.ok) {
+          const modelsData = await modelsResp.json();
+          if (modelsData && modelsData.data && modelsData.data.length > 0) {
+            const grokModel = modelsData.data.find(m => m.id && m.id.toLowerCase().includes('grok'));
+            if (grokModel) {
+              modelName = grokModel.id;
+            }
           }
         }
+      } catch (err) {
+        console.warn("Could not query xAI models list, using default:", err);
       }
-    } catch (err) {
-      console.warn("Could not query xAI models list, using default:", err);
-    }
-  }
-  if (isGemini) {
-    let modelName = 'gemini-1.5-flash'; // Default fallback
-    try {
-      const modelsResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${cfg.groqKey}`);
-      if (modelsResp.ok) {
-        const modelsData = await modelsResp.json();
-        if (modelsData && modelsData.models && modelsData.models.length > 0) {
-          // Find any model containing 'gemini' and supporting 'generateContent'
-          const geminiModel = modelsData.models.find(m => 
-            m.name.toLowerCase().includes('gemini') && 
-            m.supportedGenerationMethods.includes('generateContent')
-          );
-          if (geminiModel) {
-            modelName = geminiModel.name.startsWith('models/') 
-              ? geminiModel.name.substring(7) 
-              : geminiModel.name;
-          }
-        }
-      }
-    } catch(err) {
-      console.warn("Could not query Gemini models list, using default:", err);
     }
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${cfg.groqKey}`;
-    try {
-      const resp = await fetch(geminiUrl, {
+    if (isGemini) {
+      let geminiModelName = 'gemini-1.5-flash';
+      try {
+        const modelsResp = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models', {
+          method: 'GET',
+          headers: { 'x-goog-api-key': cfg.groqKey }
+        }, 8000);
+        if (modelsResp.ok) {
+          const modelsData = await modelsResp.json();
+          if (modelsData && modelsData.models && modelsData.models.length > 0) {
+            const geminiModel = modelsData.models.find(m =>
+              m.name &&
+              m.name.toLowerCase().includes('gemini') &&
+              Array.isArray(m.supportedGenerationMethods) &&
+              m.supportedGenerationMethods.includes('generateContent')
+            );
+            if (geminiModel) {
+              geminiModelName = geminiModel.name.startsWith('models/')
+                ? geminiModel.name.substring(7)
+                : geminiModel.name;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("Could not query Gemini models list, using default:", err);
+      }
+
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModelName)}:generateContent`;
+      const resp = await fetchWithTimeout(geminiUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.groqKey },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { temperature: 0.7 }
         })
-      });
-      
+      }, 30000);
+
       if (!resp.ok) {
         let errText = `Error ${resp.status} ${resp.statusText || ''}`;
         try {
@@ -1606,30 +1667,23 @@ async function generarInforme() {
           if (errJson.error) {
             errText = errJson.error.message || JSON.stringify(errJson.error);
           }
-        } catch(_) {}
+        } catch (_) {}
         throw new Error(errText);
       }
-      
+
       const data = await resp.json();
       const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0]
         ? data.candidates[0].content.parts[0].text
         : null;
-        
+
       if (!text) throw new Error("No se recibió respuesta del modelo Gemini.");
-      
+
       showReport(text, s, cfg);
       saveToHistorial(text, s);
-    } catch(e) {
-      document.getElementById('reportContent').innerHTML = `
-        <div class="alert alert-amber"><i class="ti ti-alert-triangle"></i><div>Error: ${e.message}</div></div>
-        <button class="btn btn-secondary btn-full" onclick="closeSubpage('subpage-informe')">Volver</button>
-      `;
+      return;
     }
-    return;
-  }
 
-  try {
-    const resp = await fetch(apiUrl, {
+    const resp = await fetchWithTimeout(apiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cfg.groqKey}` },
       body: JSON.stringify({
@@ -1638,35 +1692,35 @@ async function generarInforme() {
         temperature: 0.7,
         max_tokens: 2000
       })
-    });
-    
+    }, 30000);
+
     if (!resp.ok) {
       let errText = `Error ${resp.status} ${resp.statusText || ''}`;
       try {
         const errJson = await resp.json();
         if (errJson.error) {
-          errText = typeof errJson.error === 'object' 
-            ? (errJson.error.message || JSON.stringify(errJson.error)) 
+          errText = typeof errJson.error === 'object'
+            ? (errJson.error.message || JSON.stringify(errJson.error))
             : errJson.error;
         }
       } catch (_) {}
       throw new Error(errText);
     }
-    
+
     const data = await resp.json();
-    const text = data.choices && data.choices[0] && data.choices[0].message 
-      ? data.choices[0].message.content 
+    const text = data.choices && data.choices[0] && data.choices[0].message
+      ? data.choices[0].message.content
       : null;
-      
+
     if (!text) throw new Error("No se recibió respuesta del modelo.");
-    
+
     showReport(text, s, cfg);
     saveToHistorial(text, s);
-  } catch(e) {
-    document.getElementById('reportContent').innerHTML = `
-      <div class="alert alert-amber"><i class="ti ti-alert-triangle"></i><div>Error: ${e.message}</div></div>
-      <button class="btn btn-secondary btn-full" onclick="closeSubpage('subpage-informe')">Volver</button>
-    `;
+  } catch (e) {
+    renderReportError(e && e.message ? e.message : 'Error inesperado al generar el informe.');
+  } finally {
+    isGeneratingReport = false;
+    if (btnGenerar) btnGenerar.disabled = false;
   }
 }
 
@@ -1726,8 +1780,8 @@ function showReport(text, s, cfg) {
     <div class="report-container">
       <div class="report-header">
         <div>
-          <div style="font-size:15px;font-weight:700">${cfg.local} · ${s.fecha}</div>
-          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">${cfg.encargada}</div>
+          <div style="font-size:15px;font-weight:700">${escapeHtml(cfg.local)} · ${escapeHtml(s.fecha)}</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">${escapeHtml(cfg.encargada)}</div>
         </div>
         <span class="tag tag-green"><i class="ti ti-check"></i> Listo</span>
       </div>
@@ -1744,20 +1798,56 @@ function showReport(text, s, cfg) {
 }
 
 function escapeHtml(t) {
-  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(t ?? '')
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
+}
+
+function copyTextSafe(text, successMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => showToast(successMsg))
+      .catch(() => fallbackCopyText(text, successMsg));
+  } else {
+    fallbackCopyText(text, successMsg);
+  }
+}
+
+function fallbackCopyText(text, successMsg) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast(ok ? successMsg : 'No se pudo copiar al portapapeles');
+  } catch (err) {
+    showToast('No se pudo copiar al portapapeles');
+  }
 }
 
 function copyReport() {
   const t = document.getElementById('reportText');
   if (!t) return;
-  navigator.clipboard.writeText(t.textContent).then(() => showToast('Informe copiado'));
+  copyTextSafe(t.textContent, 'Informe copiado');
 }
 
 function shareReport() {
   const t = document.getElementById('reportText');
   if (!t) return;
   if (navigator.share) {
-    navigator.share({ title: 'Informe laboral', text: t.textContent });
+    navigator.share({ title: 'Informe laboral', text: t.textContent }).catch(err => {
+      if (err && err.name !== 'AbortError') {
+        copyReport();
+      }
+    });
   } else {
     copyReport();
   }
@@ -1786,8 +1876,8 @@ function showHistorialDetalle(idx) {
     <div class="report-container">
       <div class="report-header">
         <div>
-          <div style="font-size:15px;font-weight:700">${item.fecha}</div>
-          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">${item.empleados} empleados · ${item.incidencias} incidencias</div>
+          <div style="font-size:15px;font-weight:700">${escapeHtml(item.fecha)}</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">${Number(item.empleados) || 0} empleados · ${Number(item.incidencias) || 0} incidencias</div>
         </div>
         <button class="icon-btn danger" onclick="deleteHistorial(${idx})" title="Eliminar"><i class="ti ti-trash"></i></button>
       </div>
@@ -1813,7 +1903,8 @@ async function deleteHistorial(idx) {
 
 function copyHistorial(idx) {
   const h = getHistorial();
-  navigator.clipboard.writeText(h[idx].texto).then(() => showToast('Copiado'));
+  if (!h[idx]) return;
+  copyTextSafe(h[idx].texto, 'Copiado');
 }
 
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
@@ -1869,18 +1960,26 @@ function editConfig(key) {
   const labels = { local: 'Nombre del local', encargada: 'Encargada de turno', groqKey: 'API Key de Groq' };
   document.getElementById('modalConfigTitle').textContent = `Editar ${labels[key].toLowerCase()}`;
   document.getElementById('modalConfigLabel').textContent = labels[key];
-  document.getElementById('modalConfigInput').value = c[key] || '';
-  document.getElementById('modalConfigKey').value = key;
-  
   const input = document.getElementById('modalConfigInput');
+  document.getElementById('modalConfigKey').value = key;
   if (key === 'groqKey') {
     input.type = 'password';
+    input.value = '';
+    input.placeholder = c.groqKey ? '••••••••' + c.groqKey.slice(-4) + ' (ingresá nueva clave)' : 'Pegá tu API Key';
   } else {
     input.type = 'text';
+    input.value = c[key] || '';
+    input.placeholder = '';
   }
   
   document.getElementById('modalConfig').classList.add('open');
-  setTimeout(() => document.getElementById('modalConfigInput').select(), 300);
+  setTimeout(() => {
+    if (key === 'groqKey') {
+      input.focus();
+    } else {
+      input.select();
+    }
+  }, 300);
 }
 
 function saveConfigEdit() {
@@ -1904,10 +2003,10 @@ function renderEmpListConfig() {
   }
   el.innerHTML = emps.map((e, i) => `
     <div class="emp-row">
-      <div class="avatar ${AVATAR_CLASSES[e.color % AVATAR_CLASSES.length]}" style="width:36px;height:36px;font-size:12px">${e.nombre.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase()}</div>
+      <div class="avatar ${AVATAR_CLASSES[e.color % AVATAR_CLASSES.length]}" style="width:36px;height:36px;font-size:12px">${escapeHtml(e.nombre.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>
       <div class="emp-row-name">
-        <div style="font-size:14px;font-weight:600">${e.nombre}</div>
-        <div style="font-size:11px;color:var(--text-secondary)">${e.rol || ''}</div>
+        <div style="font-size:14px;font-weight:600">${escapeHtml(e.nombre)}</div>
+        <div style="font-size:11px;color:var(--text-secondary)">${escapeHtml(e.rol || '')}</div>
       </div>
       <div class="emp-row-actions">
         <button class="icon-btn" onclick="editEmpleadoConfig(${i})"><i class="ti ti-edit"></i></button>
@@ -1953,13 +2052,13 @@ function editEmpleadoConfig(idx) {
   form.innerHTML = `
     <div class="form-group">
       <label>Nombre completo</label>
-      <input type="text" id="empNombre" value="${e.nombre}" placeholder="Ej: Agustín Flores">
+      <input type="text" id="empNombre" value="${escapeHtml(e.nombre)}" placeholder="Ej: Agustín Flores">
     </div>
     <div class="form-group">
       <label>Rol / Puesto</label>
-      <input type="text" id="empRol" value="${e.rol || ''}" placeholder="Ej: Repositor, Cajero...">
+      <input type="text" id="empRol" value="${escapeHtml(e.rol || '')}" placeholder="Ej: Repositor, Cajero...">
     </div>
-    <input type="hidden" id="empEditId" value="${e.id}">
+    <input type="hidden" id="empEditId" value="${escapeHtml(e.id)}">
     <div class="modal-actions">
       <button class="btn btn-secondary" style="flex:1" onclick="closeModal('modalEmpleado')">Cancelar</button>
       <button class="btn btn-primary" style="flex:2" onclick="saveEmpleado()"><i class="ti ti-check"></i> Guardar</button>
