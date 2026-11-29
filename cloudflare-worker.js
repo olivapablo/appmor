@@ -19,7 +19,20 @@ const MAX_BODY_BYTES = 24 * 1024; // 24 KB
 const MAX_PROMPT_CHARS = 16000;
 const UPSTREAM_TIMEOUT_MS = 25000;
 const GEMINI_TIMEOUT_MS = 35000;
+const GEMINI_RETRY_BASE_DELAY_MS = 1000;
+const GEMINI_RETRY_JITTER_MS = 250;
 const TURNSTILE_TIMEOUT_MS = 8000;
+
+class UpstreamHttpError extends Error {
+  /**
+   * @param {string} message
+   * @param {number} upstreamStatus
+   */
+  constructor(message, upstreamStatus) {
+    super(message);
+    this.upstreamStatus = upstreamStatus;
+  }
+}
 
 const PROVIDERS = {
   groq: {
@@ -126,6 +139,10 @@ async function verifyTurnstileToken(token, secretKey, clientIp) {
   );
 }
 
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function callProvider(provider, prompt, apiKey) {
   const cfg = PROVIDERS[provider];
   let headers;
@@ -157,26 +174,35 @@ async function callProvider(provider, prompt, apiKey) {
     });
   }
 
-  const resp = await fetchWithTimeout(
-    cfg.url,
-    {
-      method: 'POST',
-      headers,
-      body,
-    },
-    cfg.timeoutMs
-  );
+  const maxAttempts = provider === 'gemini' ? 2 : 1;
+  let resp = null;
 
-  if (!resp.ok) {
-    if (resp.status === 429) {
-      const err = new Error('UPSTREAM_RATE_LIMIT');
-      err.upstreamStatus = 429;
-      throw err;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    resp = await fetchWithTimeout(
+      cfg.url,
+      {
+        method: 'POST',
+        headers,
+        body,
+      },
+      cfg.timeoutMs
+    );
+
+    if (provider === 'gemini' && resp.status === 503 && attempt < maxAttempts) {
+      const jitter = Math.floor(Math.random() * GEMINI_RETRY_JITTER_MS);
+      await delay(GEMINI_RETRY_BASE_DELAY_MS + jitter);
+      continue;
     }
-    if (resp.status === 503) {
-      const err = new Error('UPSTREAM_UNAVAILABLE');
-      err.upstreamStatus = 503;
-      throw err;
+
+    break;
+  }
+
+  if (!resp || !resp.ok) {
+    if (resp && resp.status === 429) {
+      throw new UpstreamHttpError('UPSTREAM_RATE_LIMIT', 429);
+    }
+    if (resp && resp.status === 503) {
+      throw new UpstreamHttpError('UPSTREAM_UNAVAILABLE', 503);
     }
     throw new Error('UPSTREAM_ERROR');
   }
@@ -192,6 +218,10 @@ async function callProvider(provider, prompt, apiKey) {
 }
 
 export default {
+  /**
+   * @param {Request} request
+   * @param {Record<string, any>} env
+   */
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get('Origin');
@@ -352,21 +382,21 @@ export default {
       const text = await callProvider(provider, prompt, apiKey);
       return jsonResponse({ text }, 200, origin);
     } catch (err) {
-      if (err && err.name === 'AbortError') {
+      if (err instanceof Error && err.name === 'AbortError') {
         return jsonResponse(
           { error: 'El proveedor de IA excedió el tiempo de espera.' },
           502,
           origin
         );
       }
-      if (err && err.upstreamStatus === 429) {
+      if (err instanceof UpstreamHttpError && err.upstreamStatus === 429) {
         return jsonResponse(
           { error: 'El proveedor de IA está saturado. Intentá nuevamente en unos segundos.' },
           429,
           origin
         );
       }
-      if (err && err.upstreamStatus === 503) {
+      if (err instanceof UpstreamHttpError && err.upstreamStatus === 503) {
         return jsonResponse(
           { error: 'El proveedor de IA no está disponible temporalmente. Intentá nuevamente en unos instantes.' },
           503,
