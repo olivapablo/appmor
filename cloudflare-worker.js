@@ -18,6 +18,7 @@ const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/sit
 const MAX_BODY_BYTES = 24 * 1024; // 24 KB
 const MAX_PROMPT_CHARS = 16000;
 const UPSTREAM_TIMEOUT_MS = 25000;
+const GEMINI_TIMEOUT_MS = 35000;
 const TURNSTILE_TIMEOUT_MS = 8000;
 
 const PROVIDERS = {
@@ -25,11 +26,13 @@ const PROVIDERS = {
     url: 'https://api.groq.com/openai/v1/chat/completions',
     model: 'openai/gpt-oss-120b',
     secretName: 'GROQ_API_KEY',
+    timeoutMs: UPSTREAM_TIMEOUT_MS,
   },
   gemini: {
-    url: 'https://generativelanguage.googleapis.com/v1beta/interactions',
+    url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',
     model: 'gemini-3.8-flash',
     secretName: 'GEMINI_API_KEY',
+    timeoutMs: GEMINI_TIMEOUT_MS,
   },
 };
 
@@ -78,52 +81,17 @@ function extractGroqText(data) {
 }
 
 function extractGeminiText(data) {
-  if (typeof data?.output_text === 'string' && data.output_text.trim()) {
-    return data.output_text.trim();
-  }
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
 
-  // Interactions API: steps[] con type === "model_output" y content[] con { type: "text", text: "..." }
-  if (Array.isArray(data?.steps)) {
-    const parts = [];
-    for (const step of data.steps) {
-      if (step?.type !== 'model_output') continue;
-      if (Array.isArray(step.content)) {
-        for (const item of step.content) {
-          if (item?.type === 'text' && typeof item?.text === 'string') {
-            parts.push(item.text);
-          }
-        }
-      } else if (Array.isArray(step?.content?.parts)) {
-        for (const p of step.content.parts) {
-          if (typeof p?.text === 'string') parts.push(p.text);
-        }
-      } else if (typeof step?.text === 'string') {
-        parts.push(step.text);
-      }
+  const textParts = [];
+  for (const part of parts) {
+    if (part?.thought === true) continue;
+    if (typeof part?.text === 'string') {
+      textParts.push(part.text);
     }
-    const joined = parts.join('').trim();
-    if (joined) return joined;
   }
-
-  // Compatibilidad adicional con outputs[] si el endpoint devuelve ese formato
-  if (Array.isArray(data?.outputs)) {
-    const parts = [];
-    for (const out of data.outputs) {
-      if (out?.type === 'text' && typeof out?.text === 'string') {
-        parts.push(out.text);
-      } else if (Array.isArray(out?.content)) {
-        for (const item of out.content) {
-          if (item?.type === 'text' && typeof item?.text === 'string') {
-            parts.push(item.text);
-          }
-        }
-      }
-    }
-    const joined = parts.join('').trim();
-    if (joined) return joined;
-  }
-
-  return '';
+  return textParts.join('').trim();
 }
 
 async function verifyTurnstileToken(token, secretKey, clientIp) {
@@ -180,9 +148,12 @@ async function callProvider(provider, prompt, apiKey) {
       'x-goog-api-key': apiKey,
     };
     body = JSON.stringify({
-      model: cfg.model,
-      input: prompt,
-      store: false,
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.7,
+        maxOutputTokens: 2000,
+        thinkingConfig: { thinkingLevel: 'LOW' },
+      },
     });
   }
 
@@ -193,10 +164,20 @@ async function callProvider(provider, prompt, apiKey) {
       headers,
       body,
     },
-    UPSTREAM_TIMEOUT_MS
+    cfg.timeoutMs
   );
 
   if (!resp.ok) {
+    if (resp.status === 429) {
+      const err = new Error('UPSTREAM_RATE_LIMIT');
+      err.upstreamStatus = 429;
+      throw err;
+    }
+    if (resp.status === 503) {
+      const err = new Error('UPSTREAM_UNAVAILABLE');
+      err.upstreamStatus = 503;
+      throw err;
+    }
     throw new Error('UPSTREAM_ERROR');
   }
 
@@ -375,6 +356,20 @@ export default {
         return jsonResponse(
           { error: 'El proveedor de IA excedió el tiempo de espera.' },
           502,
+          origin
+        );
+      }
+      if (err && err.upstreamStatus === 429) {
+        return jsonResponse(
+          { error: 'El proveedor de IA está saturado. Intentá nuevamente en unos segundos.' },
+          429,
+          origin
+        );
+      }
+      if (err && err.upstreamStatus === 503) {
+        return jsonResponse(
+          { error: 'El proveedor de IA no está disponible temporalmente. Intentá nuevamente en unos instantes.' },
+          503,
           origin
         );
       }
