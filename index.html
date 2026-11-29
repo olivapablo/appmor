@@ -775,7 +775,7 @@
         
         <div class="form-group">
           <label>Observaciones generales del turno</label>
-          <textarea id="obsGenerales" rows="3" placeholder="Comentarios o notas adicionales..."></textarea>
+          <textarea id="obsGenerales" rows="3" placeholder="Comentarios o notas adicionales..." oninput="handleObsInput(this.value)" onblur="flushCierreDrafts()"></textarea>
         </div>
         
         <button class="btn btn-primary btn-full" id="btnGenerar" onclick="generarInforme()" style="margin-bottom:24px">
@@ -1051,6 +1051,7 @@ function updateTopbarFecha() {
 
 // ─── NAVIGATION ──────────────────────────────────────────────────────────────
 function navTo(page, data) {
+  flushCierreDrafts();
   const index = PAGES.indexOf(page);
   if (index === -1) return;
   
@@ -1253,11 +1254,30 @@ function addEmpToTurno(empId) {
   showToast(`${emp.nombre} agregado`);
 }
 
+function resetSwipeCard(idx) {
+  const card = document.getElementById(`empCardContent_${idx}`);
+  const wrapper = document.getElementById(`swipeWrapper_${idx}`);
+  const actionBg = wrapper ? wrapper.querySelector('.swipe-background-actions') : null;
+  if (card) {
+    card.style.transition = 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)';
+    card.style.transform = 'translateX(0)';
+  }
+  if (actionBg) {
+    setTimeout(() => {
+      actionBg.style.opacity = '0';
+    }, 200);
+  }
+}
+
 async function removeEmpFromTurno(idx) {
   let s = getState();
+  if (!s.empleadosEnTurno || !s.empleadosEnTurno[idx]) return;
   const nombre = s.empleadosEnTurno[idx].nombre;
   const ok = await showCustomConfirm(`¿Quitar a ${nombre} del turno? Se perderán sus eventos.`);
-  if (!ok) return;
+  if (!ok) {
+    resetSwipeCard(idx);
+    return;
+  }
   s.empleadosEnTurno.splice(idx, 1);
   setState(s);
   renderTurno();
@@ -1334,6 +1354,7 @@ function deleteIncidencia(idx) {
 
 // ─── RENDER CIERRE ────────────────────────────────────────────────────────────
 function renderCierre() {
+  flushCierreDrafts();
   const s = getState();
   const emps = s.empleadosEnTurno || [];
 
@@ -1359,7 +1380,7 @@ function renderCierre() {
           <button class="eval-score-btn ${ev==='regular'?'active-neutral':''}" onclick="setEval(${idx},'regular')">😐 Regular</button>
           <button class="eval-score-btn ${ev==='negativo'?'active-negative':''}" onclick="setEval(${idx},'negativo')">👎 Negativo</button>
         </div>
-        <textarea rows="2" placeholder="Desempeño general..." onchange="setEvalComentario(${idx},this.value)">${emp.evalComentario||''}</textarea>
+        <textarea rows="2" placeholder="Desempeño general..." data-eval-idx="${idx}" oninput="handleEvalComentarioInput(${idx},this.value)" onchange="setEvalComentario(${idx},this.value)" onblur="flushCierreDrafts()">${emp.evalComentario||''}</textarea>
       </div>
       `;
     }).join('');
@@ -1384,17 +1405,110 @@ function renderCierre() {
     }).join('');
   }
 
-  document.getElementById('obsGenerales').value = s.obs || '';
+  const obsEl = document.getElementById('obsGenerales');
+  if (obsEl && document.activeElement !== obsEl) {
+    obsEl.value = s.obs || '';
+  }
 }
 
-function setEval(idx, val) {
+let obsDebounceTimer = null;
+let evalCommentTimers = {};
+let pendingObsValue = null;
+let pendingEvalComments = {};
+
+function clearCierreDraftTimers() {
+  if (obsDebounceTimer) {
+    clearTimeout(obsDebounceTimer);
+    obsDebounceTimer = null;
+  }
+  Object.keys(evalCommentTimers).forEach(idx => {
+    clearTimeout(evalCommentTimers[idx]);
+  });
+  evalCommentTimers = {};
+  pendingObsValue = null;
+  pendingEvalComments = {};
+}
+
+function flushCierreDrafts() {
   let s = getState();
+  let changed = false;
+
+  if (obsDebounceTimer !== null) {
+    clearTimeout(obsDebounceTimer);
+    obsDebounceTimer = null;
+  }
+  if (pendingObsValue !== null) {
+    s.obs = pendingObsValue;
+    pendingObsValue = null;
+    changed = true;
+  }
+
+  Object.keys(evalCommentTimers).forEach(idx => {
+    clearTimeout(evalCommentTimers[idx]);
+    delete evalCommentTimers[idx];
+  });
+  Object.keys(pendingEvalComments).forEach(idxStr => {
+    const idx = parseInt(idxStr, 10);
+    if (s.empleadosEnTurno && s.empleadosEnTurno[idx]) {
+      s.empleadosEnTurno[idx].evalComentario = pendingEvalComments[idxStr];
+      changed = true;
+    }
+    delete pendingEvalComments[idxStr];
+  });
+
+  if (changed) {
+    setState(s);
+  }
+}
+
+function handleObsInput(val) {
+  pendingObsValue = val;
+  if (obsDebounceTimer) clearTimeout(obsDebounceTimer);
+  obsDebounceTimer = setTimeout(() => {
+    obsDebounceTimer = null;
+    if (pendingObsValue !== null) {
+      let s = getState();
+      s.obs = pendingObsValue;
+      pendingObsValue = null;
+      setState(s);
+    }
+  }, 250);
+}
+
+function handleEvalComentarioInput(idx, val) {
+  pendingEvalComments[idx] = val;
+  if (evalCommentTimers[idx]) clearTimeout(evalCommentTimers[idx]);
+  evalCommentTimers[idx] = setTimeout(() => {
+    delete evalCommentTimers[idx];
+    if (Object.prototype.hasOwnProperty.call(pendingEvalComments, idx)) {
+      let s = getState();
+      if (s.empleadosEnTurno && s.empleadosEnTurno[idx]) {
+        s.empleadosEnTurno[idx].evalComentario = pendingEvalComments[idx];
+        setState(s);
+      }
+      delete pendingEvalComments[idx];
+    }
+  }, 250);
+}
+
+window.addEventListener('beforeunload', flushCierreDrafts);
+
+function setEval(idx, val) {
+  flushCierreDrafts();
+  let s = getState();
+  if (!s.empleadosEnTurno || !s.empleadosEnTurno[idx]) return;
   s.empleadosEnTurno[idx].eval = val;
   setState(s);
   renderCierre();
 }
 function setEvalComentario(idx, val) {
+  if (evalCommentTimers[idx]) {
+    clearTimeout(evalCommentTimers[idx]);
+    delete evalCommentTimers[idx];
+  }
+  delete pendingEvalComments[idx];
   let s = getState();
+  if (!s.empleadosEnTurno || !s.empleadosEnTurno[idx]) return;
   s.empleadosEnTurno[idx].evalComentario = val;
   setState(s);
 }
@@ -1407,6 +1521,7 @@ async function generarInforme() {
     navTo('config');
     return;
   }
+  flushCierreDrafts();
   let s = getState();
   s.obs = document.getElementById('obsGenerales').value;
   setState(s);
@@ -1892,6 +2007,7 @@ function saveEmpleado() {
 async function resetTurno() {
   const ok = await showCustomConfirm('¿Iniciar un nuevo turno? Se limpiarán todos los datos actuales.');
   if (!ok) return;
+  clearCierreDraftTimers();
   const s = { fecha: new Date().toLocaleDateString('es-AR'), empleadosEnTurno: [], incidencias: [], obs: '' };
   setState(s);
   closeSubpage('subpage-informe');
@@ -2009,6 +2125,7 @@ function setupModalDismissGestures() {
   
   overlays.forEach(overlay => {
     const modal = overlay.querySelector('.modal');
+    if (!modal) return;
     const handle = modal.querySelector('.modal-handle-wrapper');
     if (!handle) return;
     
