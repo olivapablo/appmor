@@ -1668,7 +1668,7 @@ async function generarInforme() {
         'X-Turnstile-Token': currentTurnstileToken,
       },
       body: JSON.stringify({ provider, prompt })
-    }, 45000);
+    }, 75000);
 
     if (!resp.ok) {
       let errText = `Error ${resp.status} ${resp.statusText || ''}`.trim();
