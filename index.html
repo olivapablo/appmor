@@ -812,13 +812,12 @@
           </div>
         </div>
         
-        <div class="section-title">Servicio IA</div>
-        <div class="card">
+        <div class="section-title" style="display:none">Servicio IA</div>
+        <div class="card" style="display:none">
           <div class="form-group" style="margin-bottom:0">
             <label for="cfgProvider">Proveedor de IA</label>
             <select id="cfgProvider" onchange="saveProvider(this.value)">
               <option value="groq">Groq</option>
-              <option value="gemini">Gemini</option>
             </select>
           </div>
         </div>
@@ -1014,7 +1013,7 @@ function setState(s) {
 }
 const WORKER_URL = 'https://appmor-api.pabloliva1999.workers.dev';
 const TURNSTILE_SITE_KEY = '0x4AAAAAAGY0mpn-I7lI5-xz';
-const VALID_PROVIDERS = ['groq', 'gemini'];
+const VALID_PROVIDERS = ['groq'];
 
 let turnstileToken = '';
 let turnstileWidgetId = null;
@@ -1058,9 +1057,7 @@ function getConfig() {
   if (Object.prototype.hasOwnProperty.call(cfg, 'groqKey')) {
     delete cfg.groqKey;
   }
-  if (!VALID_PROVIDERS.includes(cfg.provider)) {
-    cfg.provider = 'groq';
-  }
+  cfg.provider = 'groq';
   return cfg;
 }
 function cleanupLegacyApiKeys() {
