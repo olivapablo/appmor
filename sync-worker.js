@@ -351,17 +351,29 @@ async function verifyGoogleIdToken(env, idToken) {
   return payload;
 }
 
+/** Convierte Uint8Array a base64url sin usar btoa (safe para Unicode/Workers) */
+function toBase64Url(bytes) {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+/** Serializa un objeto a base64url (UTF-8 safe) */
+function objToBase64Url(obj) {
+  return toBase64Url(new TextEncoder().encode(JSON.stringify(obj)));
+}
+
 /** Access token: JWT-like firmado con HMAC-SHA256 (stateless, 30min) */
 async function signAccessToken(payload, secret) {
-  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).replace(/=/g, '');
-  const body = btoa(JSON.stringify(payload)).replace(/=/g, '');
-  const data = `${header}.${body}`;
+  const header = objToBase64Url({ alg: 'HS256', typ: 'JWT' });
+  const body   = objToBase64Url(payload);
+  const data   = `${header}.${body}`;
   const keyMat = await crypto.subtle.importKey(
     'raw', new TextEncoder().encode(secret),
     { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
   );
-  const sig = await crypto.subtle.sign('HMAC', keyMat, new TextEncoder().encode(data));
-  const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const sig    = await crypto.subtle.sign('HMAC', keyMat, new TextEncoder().encode(data));
+  const sigB64 = toBase64Url(new Uint8Array(sig));
   return `${data}.${sigB64}`;
 }
 
