@@ -1,0 +1,12 @@
+# Wrangler cache / local state
+.wrangler/
+
+# Archivos de prueba y scratch locales
+scratch/
+
+# Node
+node_modules/
+
+# OS
+.DS_Store
+Thumbs.db
