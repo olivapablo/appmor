@@ -1,0 +1,63 @@
+# Appmor Sync Worker — Wrangler configuration (Etapa 5)
+# Renombrar a wrangler.toml si se usa como worker independiente,
+# o agregar como [[workers]] si se gestiona con un monorepo.
+#
+# Deploy:
+#   wrangler d1 create appmor-sync-db
+#   wrangler d1 execute appmor-sync-db --file=sync-schema.sql
+#   wrangler deploy --config sync-wrangler.toml
+#
+# Secretos (una sola vez, luego eliminar BOOTSTRAP_SECRET):
+#   wrangler secret put JWT_SECRET           --config sync-wrangler.toml
+#   wrangler secret put BOOTSTRAP_SECRET     --config sync-wrangler.toml
+#   wrangler secret put TURNSTILE_SECRET_KEY --config sync-wrangler.toml
+#   # Después de inicializar la cuenta:
+#   wrangler secret delete BOOTSTRAP_SECRET  --config sync-wrangler.toml
+
+name       = "appmor-sync"
+main       = "sync-worker.js"
+compatibility_date = "2024-09-23"
+workers_dev = true
+
+# Cron Trigger para limpieza automática diaria (04:00 UTC):
+# - Purga sessions revocadas/expiradas > 30 días
+# - Purga processed_ops > 90 días (y anteriores al último check-in de sesiones activas)
+# - Purga tombstones > 90 días SOLO si server_seq <= MIN(last_pulled_seq) de sesiones activas
+# - Conserva backups (últimos 20 por cuenta y < 180 días)
+[triggers]
+crons = ["0 4 * * *"]
+
+# Origen permitido (GitHub Pages), hostname Turnstile y Client ID de Google
+[vars]
+ALLOWED_ORIGIN     = "https://olivapablo.github.io"
+TURNSTILE_HOSTNAME = "olivapablo.github.io"
+GOOGLE_CLIENT_ID   = "179867592159-uclul9pbul5155sa2ko1jmjv490r592f.apps.googleusercontent.com"
+
+# D1 Database (Plan Free compatible)
+[[d1_databases]]
+binding       = "DB"
+database_name = "appmor-sync-staging"
+database_id   = "ba0272be-da25-41f7-96d4-3f35113d78b4"
+
+# Rate Limiting nativo de Cloudflare Workers (Plan Free compatible)
+# Nota: el rate limiting nativo es aproximado por ubicación (PoP), no global
+# ni estrictamente atómico entre múltiples ubicaciones edge.
+[[ratelimits]]
+name         = "AUTH_LOGIN_RATE_LIMITER"
+namespace_id = "2911300001"
+simple       = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name         = "AUTH_REFRESH_RATE_LIMITER"
+namespace_id = "2911300002"
+simple       = { limit = 20, period = 60 }
+
+# Secretos configurados vía `wrangler secret put`:
+#   JWT_SECRET           — string aleatorio 256-bit (openssl rand -hex 32) [OBLIGATORIO]
+#   BOOTSTRAP_SECRET     — string temporal para POST /auth/bootstrap (eliminar luego)
+#   TURNSTILE_SECRET_KEY — clave secreta de Cloudflare Turnstile [OBLIGATORIO]
+
+# Compatibilidad Cloudflare Workers Free:
+# - Autenticación delegada a Google Sign-In + verificación RS256 (JWKS de Google).
+# - Sin PBKDF2 ni derivación costosa en CPU: apto para límite de 10 ms CPU (Workers Free).
+# - Sin Durable Objects pagos ni planes adicionales.

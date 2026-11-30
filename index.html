@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#070814">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,6 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit" async defer></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root {
     --bg: #070814; /* Velvet Midnight Indigo */
@@ -33,9 +34,10 @@
     --red-soft: rgba(239, 68, 68, 0.15);
     --amber: #f59e0b;
     --amber-soft: rgba(245, 158, 11, 0.15);
-    --radius: 20px;
+    --radius: 16px;
     --radius-sm: 12px;
     --radius-pill: 99px;
+    --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.18);
   }
 
   * { 
@@ -58,7 +60,8 @@
 
   /* APP SHELL CONTAINER */
   .app-container {
-    max-width: 480px;
+    width: 100%;
+    max-width: 100%;
     margin: 0 auto;
     height: 100dvh;
     display: flex;
@@ -66,14 +69,27 @@
     position: relative;
     background: rgba(7, 8, 20, 0.4);
     backdrop-filter: blur(10px);
-    border-left: 1px solid var(--border);
-    border-right: 1px solid var(--border);
     overflow: hidden;
+  }
+
+  .app-main {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* DESKTOP SIDEBAR (Hidden on mobile & tablet) */
+  .sidebar {
+    display: none;
   }
 
   /* TOP BAR */
   .topbar { 
-    padding: 18px 20px; 
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 20px 14px; 
     display: flex; 
     align-items: center; 
     gap: 12px; 
@@ -101,6 +117,8 @@
     color: var(--accent); 
     cursor: pointer; 
     font-size: 20px; 
+    min-width: 44px;
+    min-height: 44px;
     padding: 8px; 
     border-radius: 50%;
     transition: all 0.2s ease;
@@ -113,15 +131,29 @@
     background: rgba(229, 193, 88, 0.2);
   }
 
-  /* STATUS BAR */
+  /* STATUS BAR (contextual: visible on Turnos & Equipo) */
   .status-bar { 
-    display: flex; 
+    display: none; 
+    flex-wrap: wrap;
     gap: 8px; 
-    padding: 12px 20px; 
-    background: rgba(10, 12, 28, 0.5); 
+    padding: 10px 20px; 
+    background: rgba(10, 12, 28, 0.55); 
     border-bottom: 1px solid var(--border); 
-    overflow-x: auto; 
-    scrollbar-width: none; 
+    flex-shrink: 0;
+  }
+  body.show-status-bar .status-bar {
+    display: flex;
+  }
+  @media (max-width: 480px) {
+    body.show-status-bar .status-bar {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .status-chip {
+      justify-content: flex-start;
+      min-width: 0;
+    }
   }
   .status-bar::-webkit-scrollbar { display: none; }
   .status-chip { 
@@ -140,30 +172,39 @@
   }
   .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #e5c158; box-shadow: 0 0 6px #e5c158; }
 
-  /* MAIN VIEWPORT (SLIDER) */
+  /* MAIN VIEWPORT (INDEPENDENT VIEWS) */
   .viewport {
     flex: 1;
+    min-height: 0;
     overflow: hidden;
     position: relative;
     width: 100%;
   }
 
   .pages-slider {
-    display: flex;
+    width: 100%;
     height: 100%;
-    width: 400%; /* 4 tabs: turno, cierre, historial, config */
-    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    will-change: transform;
+    position: relative;
   }
 
   .page-slide {
-    width: 25%;
+    display: none;
+    width: 100%;
     height: 100%;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 16px 20px 24px;
+    padding: 16px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: 120px;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+  }
+  .page-slide.active {
+    display: block;
+    animation: pageFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes pageFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
   }
   .page-slide::-webkit-scrollbar { display: none; }
 
@@ -187,17 +228,18 @@
   .subpage-content {
     flex: 1;
     overflow-y: auto;
-    padding: 20px;
+    padding: 20px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: 80px;
   }
 
   /* SECTION LABELS */
   .section-title { 
-    font-size: 11px; 
+    font-size: 12px; 
     font-weight: 700; 
     color: var(--accent); 
     text-transform: uppercase; 
-    letter-spacing: 0.12em; 
-    margin: 18px 0 10px;
+    letter-spacing: 0.08em; 
+    margin: 20px 0 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -209,15 +251,12 @@
     border: 1px solid var(--border); 
     border-radius: var(--radius); 
     padding: 16px; 
-    margin-bottom: 14px; 
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+    margin-bottom: 16px; 
+    box-shadow: var(--shadow-card);
     backdrop-filter: blur(8px);
-    transition: transform 0.2s ease, background-color 0.2s ease;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
     position: relative;
     overflow: hidden;
-  }
-  .card:active {
-    transform: scale(0.99);
   }
 
   /* SWIPEABLE CARD CONTAINER */
@@ -275,8 +314,10 @@
   .avatar-4 { background: linear-gradient(135deg, #ec4899 0%, #9d174d 100%); color: #ffffff; }
   .avatar-5 { background: linear-gradient(135deg, #8b5cf6 0%, #4c1d95 100%); color: #ffffff; }
 
-  .card-name { font-size: 16px; font-weight: 600; color: var(--text-primary); }
-  .card-role { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+  .card-header > div:not(.avatar):not(.card-actions),
+  .eval-header > div:not(.avatar) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .card-name { font-size: 16px; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+  .card-role { font-size: 12px; color: var(--text-secondary); margin-top: 1px; overflow-wrap: anywhere; }
   .card-actions { display: flex; gap: 8px; margin-left: auto; }
   
   .icon-btn { 
@@ -284,8 +325,10 @@
     border: 1px solid var(--border); 
     cursor: pointer; 
     font-size: 18px; 
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     border-radius: 50%; 
     display: flex;
     align-items: center;
@@ -324,49 +367,83 @@
   .event-dot-amber { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
   .event-text { flex: 1; color: var(--text-primary); line-height: 1.4; }
   .event-time { font-size: 11px; color: var(--text-secondary); flex-shrink: 0; }
-  .event-delete { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 14px; padding: 0 2px; flex-shrink: 0; }
+  .event-delete { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 16px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; margin: -10px -10px -10px 0; flex-shrink: 0; }
   .event-delete:hover { color: var(--red); }
 
   /* EMPTY STATES */
-  .empty { text-align: center; padding: 36px 20px; color: var(--text-secondary); font-size: 14px; }
-  .empty i { font-size: 36px; display: block; margin-bottom: 12px; color: var(--accent); }
+  .empty {
+    text-align: center;
+    padding: 24px 16px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+    background: rgba(18, 22, 47, 0.32);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+  }
+  .card .empty {
+    background: transparent;
+    border: none;
+    padding: 16px 12px;
+  }
+  .empty i {
+    font-size: 20px;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(229, 193, 88, 0.08);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 10px;
+    color: var(--accent);
+  }
 
-  /* BUTTONS */
+  /* BUTTONS — 3-TIER SAAS SYSTEM */
   .btn { 
     display: inline-flex; 
     align-items: center; 
     justify-content: center; 
     gap: 8px; 
-    padding: 12px 20px; 
-    border-radius: var(--radius-sm); 
+    min-height: 44px;
+    padding: 0 18px; 
+    border-radius: 12px; 
     font-size: 14px; 
     font-weight: 600; 
     cursor: pointer; 
-    border: none; 
-    transition: all 0.2s ease; 
+    border: 1px solid transparent; 
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease; 
+    line-height: 1.2;
   }
-  .btn:active { transform: scale(0.96); }
+  .btn i { font-size: 18px; flex-shrink: 0; }
+  .btn:active { transform: scale(0.98); }
   .btn-primary { 
-    background: linear-gradient(135deg, #e5c158 0%, #b8952b 100%); 
-    color: #070814;
-    box-shadow: 0 4px 16px var(--accent-glow);
-    border: 1px solid rgba(229, 193, 88, 0.2);
-    font-weight: 700;
+    min-height: 46px;
+    background: linear-gradient(180deg, #e7c666 0%, #cfa73e 100%); 
+    color: #090b16;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    font-weight: 600;
   }
-  .btn-primary:active { background: #b8952b; }
+  .btn-primary:active { background: #c59d34; }
   .btn-secondary { 
-    background: rgba(255, 255, 255, 0.05); 
+    background: rgba(255, 255, 255, 0.07); 
     color: var(--text-primary); 
-    border: 1px solid var(--border); 
+    border: 1px solid rgba(229, 193, 88, 0.26); 
   }
-  .btn-secondary:active { background: rgba(255, 255, 255, 0.12); }
-  .btn-danger { background: var(--red-soft); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.2); }
+  .btn-secondary:active { background: rgba(255, 255, 255, 0.13); border-color: rgba(229, 193, 88, 0.45); }
+  .btn-danger {
+    background: rgba(239, 68, 68, 0.1);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.32);
+  }
   .btn-danger:active { background: rgba(239, 68, 68, 0.2); }
-  .btn-success { background: var(--green-soft); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.2); }
+  .btn-success { background: var(--green-soft); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.28); }
   .btn-success:active { background: rgba(16, 185, 129, 0.2); }
   .btn-full { width: 100%; }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: var(--radius-pill); }
+  .btn-sm { min-height: 44px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
   
   .btn-add { 
     display: flex; 
@@ -374,26 +451,29 @@
     justify-content: center;
     gap: 8px; 
     width: 100%; 
-    padding: 12px; 
-    background: rgba(229, 193, 88, 0.04); 
-    border: 1px dashed var(--border); 
-    border-radius: var(--radius-sm); 
-    color: var(--text-secondary); 
-    font-size: 13px; 
-    font-weight: 500;
-    cursor: pointer; 
-    transition: all 0.2s; 
-  }
-  .btn-add:active { 
-    border-color: var(--accent); 
+    min-height: 44px;
+    padding: 0 16px; 
+    background: rgba(229, 193, 88, 0.09); 
+    border: 1px solid rgba(229, 193, 88, 0.3); 
+    border-radius: 12px; 
     color: var(--accent); 
-    background: rgba(229, 193, 88, 0.1); 
+    font-size: 13px; 
+    font-weight: 600;
+    cursor: pointer; 
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease; 
+  }
+  .btn-add i { font-size: 18px; flex-shrink: 0; }
+  .btn-add:active { 
+    transform: scale(0.98);
+    border-color: var(--accent); 
+    background: rgba(229, 193, 88, 0.16); 
   }
 
   /* FLOATING BOTTOM NAV BAR */
   .bottom-nav {
-    margin: 8px 16px 16px;
+    margin: 8px 16px calc(12px + env(safe-area-inset-bottom, 0px));
     height: 64px;
+    flex-shrink: 0;
     background: rgba(10, 12, 27, 0.85);
     border: 1px solid var(--border);
     backdrop-filter: blur(20px);
@@ -440,6 +520,13 @@
     color: var(--accent);
   }
 
+  body.keyboard-open .bottom-nav {
+    display: none;
+  }
+  .confirm-box button {
+    min-height: 44px;
+  }
+
   /* MODALS (DRAG TO DISMISS SUPPORTED & ULTRA PREMIUM DARK STYLE) */
   .modal-overlay { 
     display: none; 
@@ -456,11 +543,12 @@
     background: #0f1124;
     background-image: radial-gradient(circle at top, #1b1e3d 0%, #080914 100%);
     border-radius: 30px 30px 0 0; 
-    padding: 12px 24px 36px; 
+    padding: 12px 24px calc(28px + env(safe-area-inset-bottom, 0px)); 
     width: 100%; 
     max-width: 480px; 
     max-height: 90dvh; 
     overflow-y: auto; 
+    scroll-padding-bottom: 80px;
     border: 1px solid var(--border); 
     border-bottom: none; 
     animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); 
@@ -500,7 +588,7 @@
     border-radius: var(--radius-sm); 
     padding: 12px 14px; 
     color: var(--text-primary);
-    font-size: 14px; 
+    font-size: 16px; 
     outline: none;
     transition: all 0.2s ease;
   }
@@ -527,6 +615,7 @@
   .eval-score { display: flex; gap: 8px; margin-bottom: 14px; }
   .eval-score-btn { 
     flex: 1; 
+    min-height: 44px;
     padding: 10px; 
     border: 1px solid var(--border); 
     border-radius: var(--radius-sm); 
@@ -604,24 +693,26 @@
   .incidence-body { flex: 1; }
   .incidence-title { font-size: 14px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
   .incidence-desc { font-size: 12px; color: var(--text-secondary); margin-top: 4px; line-height: 1.5; }
-  .incidence-delete { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 18px; padding: 0 4px; align-self: center; }
+  .incidence-delete { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 18px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; margin: -6px -8px -6px 0; align-self: center; }
   .incidence-delete:hover { color: var(--red); }
 
   /* SETTINGS ITEMS */
-  .settings-row { display: flex; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--border); }
-  .settings-label { flex: 1; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+  .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .settings-row > div:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .settings-label { font-size: 14px; font-weight: 600; color: var(--text-primary); }
   .settings-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
-  .settings-action { font-size: 16px; color: var(--accent); cursor: pointer; padding: 6px; background: rgba(229, 193, 88, 0.06); border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
+  .settings-action { font-size: 18px; color: var(--accent); cursor: pointer; padding: 8px; background: rgba(229, 193, 88, 0.08); border: 1px solid var(--border); border-radius: 50%; width: 44px; height: 44px; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.2s ease; }
+  .settings-action:active { transform: scale(0.92); background: rgba(229, 193, 88, 0.2); }
 
   /* EMPLOYEE CONFIG ROW */
   .emp-row { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 12px; }
-  .emp-row-name { flex: 1; }
+  .emp-row-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .emp-row-actions { display: flex; gap: 8px; }
 
   /* TOAST */
   .toast { 
     position: fixed; 
-    bottom: 96px; 
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px)); 
     left: 50%; 
     transform: translateX(-50%) translateY(20px); 
     background: rgba(21, 26, 54, 0.95); 
@@ -649,39 +740,74 @@
 
   /* HISTORIAL BUTTONS */
   .history-item { 
-    padding: 14px 16px; 
-    border-radius: var(--radius-sm); 
+    min-height: 44px;
+    padding: 16px; 
+    border-radius: var(--radius); 
     cursor: pointer; 
     border: 1px solid var(--border); 
     background: var(--bg-card); 
+    box-shadow: var(--shadow-card);
     width: 100%; 
     text-align: left; 
-    transition: all 0.2s; 
-    margin-bottom: 10px;
+    transition: border-color 0.2s ease, background-color 0.2s ease; 
+    margin-bottom: 12px;
     display: block;
     color: var(--text-primary);
   }
-  .history-item:active { background: var(--bg-card-hover); transform: scale(0.98); }
-  .history-date { font-size: 14px; color: var(--text-primary); font-weight: 600; }
+  .history-item:active { background: var(--bg-card-hover); }
+  .history-date { font-size: 15px; color: var(--text-primary); font-weight: 700; }
   .history-meta { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
 
   /* LIGHT THEME OVERRIDES */
   body.light-theme {
-    --bg: #f8fafc;
-    --bg-gradient: radial-gradient(circle at top, #ffffff 0%, #f1f5f9 100%);
-    --bg-card: rgba(255, 255, 255, 0.75);
-    --bg-card-hover: rgba(255, 255, 255, 0.9);
-    --bg-input: rgba(241, 245, 249, 0.85);
-    --accent: #b8952b;
-    --accent-glow: rgba(229, 193, 88, 0.15);
+    --bg: #fafaf8;
+    --bg-gradient: radial-gradient(circle at top, #ffffff 0%, #f3f4f6 100%);
+    --bg-card: rgba(255, 255, 255, 0.92);
+    --bg-card-hover: #ffffff;
+    --bg-input: #f1f5f9;
+    --accent: #a8841f;
+    --accent-glow: rgba(168, 132, 31, 0.14);
     --text-primary: #0f172a;
     --text-secondary: #475569;
-    --text-muted: #85691a;
-    --border: rgba(229, 193, 88, 0.25);
-    --border-focus: rgba(229, 193, 88, 0.8);
+    --text-muted: #7c5e10;
+    --border: rgba(15, 23, 42, 0.09);
+    --border-focus: rgba(168, 132, 31, 0.65);
     --green-soft: rgba(16, 185, 129, 0.1);
-    --red-soft: rgba(239, 68, 68, 0.1);
+    --red-soft: rgba(239, 68, 68, 0.08);
     --amber-soft: rgba(245, 158, 11, 0.1);
+    --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.05);
+  }
+  body.light-theme .empty {
+    background: rgba(255, 255, 255, 0.72);
+  }
+  body.light-theme .btn-secondary {
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.14);
+    color: #0f172a;
+  }
+  body.light-theme .btn-add {
+    background: rgba(168, 132, 31, 0.08);
+    border-color: rgba(168, 132, 31, 0.32);
+    color: #7c5e10;
+  }
+  body.light-theme .btn-danger {
+    background: rgba(239, 68, 68, 0.08);
+    border-color: rgba(220, 38, 38, 0.28);
+    color: #dc2626;
+  }
+  body.light-theme .quick-action-btn {
+    background: #ffffff;
+    border-color: rgba(15, 23, 42, 0.1);
+  }
+  body.light-theme .report-header {
+    background: rgba(241, 245, 249, 0.92);
+  }
+  body.light-theme .report-actions {
+    background: rgba(248, 250, 252, 0.92);
+  }
+  body.light-theme .toast {
+    background: rgba(15, 23, 42, 0.92);
+    color: #ffffff;
   }
   body.light-theme .modal {
     background: #ffffff;
@@ -730,108 +856,768 @@
   body.light-theme input:focus, body.light-theme textarea:focus, body.light-theme select:focus {
     background: #ffffff;
   }
+  body.light-theme .sidebar {
+    background: rgba(255, 255, 255, 0.85);
+  }
+  body.light-theme .sidebar-title {
+    color: #0f172a;
+  }
+
+  /* ─── RESPONSIVE GRIDS & BREAKPOINTS (STAGE 2) ───────────────────────────── */
+  #empleadosContainer,
+  #evalContainer,
+  #historialListContainer,
+  .config-grid,
+  .cierre-bottom-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cierre-bottom-grid {
+    gap: 16px;
+  }
+  .config-grid {
+    gap: 16px;
+  }
+  .config-section .section-title {
+    margin-top: 0;
+  }
+  .config-grid .card {
+    margin-bottom: 0;
+  }
+  .kpi-card,
+  .quick-action-btn,
+  .eval-card,
+  .swipe-card-content,
+  .report-container {
+    box-shadow: var(--shadow-card);
+  }
+
+  /* TABLET (768px to 1023px) */
+  @media (min-width: 768px) {
+    .app-container {
+      max-width: 840px;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+    .page-slide,
+    .subpage-content {
+      padding: 20px 28px calc(28px + env(safe-area-inset-bottom, 0px));
+    }
+    .bottom-nav {
+      max-width: 520px;
+      width: calc(100% - 32px);
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .modal-overlay {
+      align-items: center;
+      padding: 24px;
+    }
+    .modal {
+      border-radius: 24px;
+      border-bottom: 1px solid var(--border);
+      max-width: 520px;
+    }
+    #empleadosContainer,
+    #evalContainer,
+    #historialListContainer,
+    .config-grid,
+    .cierre-bottom-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    #empleadosContainer .swipe-item-wrapper,
+    #evalContainer .eval-card,
+    #historialListContainer .history-item {
+      margin-bottom: 0;
+    }
+    #empleadosContainer .empty,
+    #evalContainer .empty,
+    #historialListContainer .empty {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* DESKTOP (1024px+) */
+  @media (min-width: 1024px) {
+    .app-container {
+      max-width: 100%;
+      flex-direction: row;
+      border-left: none;
+      border-right: none;
+    }
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      width: 240px;
+      flex-shrink: 0;
+      height: 100%;
+      background: rgba(10, 12, 27, 0.78);
+      border-right: 1px solid var(--border);
+      padding: 22px 14px;
+      backdrop-filter: blur(16px);
+      z-index: 60;
+      gap: 24px;
+    }
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 10px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(229, 193, 88, 0.14);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .sidebar-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+    .sidebar-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sidebar-tab {
+      flex: none;
+      width: 100%;
+      height: 46px;
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 12px;
+      padding: 0 14px;
+      border-radius: 14px;
+    }
+    .sidebar-tab span {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .sidebar-tab.active i {
+      transform: none;
+    }
+    .bottom-nav {
+      display: none;
+    }
+    .topbar {
+      padding: 16px max(32px, calc((100% - 1200px) / 2));
+    }
+    .status-bar {
+      padding: 12px max(32px, calc((100% - 1200px) / 2));
+    }
+    .page-slide,
+    .subpage-content {
+      padding: 24px max(32px, calc((100% - 1200px) / 2)) 36px;
+    }
+    .toast {
+      bottom: 28px;
+    }
+  }
+
+  /* WIDE DESKTOP (1280px+) */
+  @media (min-width: 1280px) {
+    #empleadosContainer,
+    #evalContainer,
+    #historialListContainer {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .kpi-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* ─── STAGE 3: DASHBOARD & 5-SECTION UI ──────────────────────────────────── */
+  .bottom-nav {
+    padding: 0 6px;
+  }
+  .nav-tab {
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 4px;
+  }
+  .nav-tab span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .kpi-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .kpi-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    background: rgba(229, 193, 88, 0.12);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .kpi-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .quick-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .quick-action-btn {
+    height: 48px;
+    min-height: 48px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: rgba(22, 27, 56, 0.72);
+    border: 1px solid rgba(229, 193, 88, 0.22);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    min-width: 0;
+    box-shadow: none;
+  }
+  .quick-action-btn span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .quick-action-btn i {
+    font-size: 18px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .quick-action-btn:active {
+    transform: scale(0.98);
+    border-color: var(--accent);
+    background: rgba(229, 193, 88, 0.12);
+  }
+
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  @media (min-width: 768px) {
+    .dashboard-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+    .quick-actions-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .kpi-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .activity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .activity-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    background: rgba(10, 12, 27, 0.45);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+  body.light-theme .activity-item {
+    background: rgba(241, 245, 249, 0.85);
+  }
+  .activity-body {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .activity-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .activity-meta {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  .latest-report-snippet {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    white-space: pre-line;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 10px 0 14px;
+    overflow-wrap: anywhere;
+  }
+  .inline-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .inline-actions .btn {
+    flex: 1;
+    min-width: 110px;
+  }
+
+  .cierre-divider {
+    margin: 24px 0 16px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── SYNC UI ────────────────────────────────────────────────────── */
+  /* Badge de estado sync en topbar */
+  #syncStatusBtn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  #syncStatusBtn:hover { background: var(--surface); }
+  #syncStatusBtn .sync-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--text-secondary);
+    transition: background 0.3s;
+    flex-shrink: 0;
+  }
+  #syncStatusBtn.sync-ok   .sync-dot { background: #22c55e; }
+  #syncStatusBtn.sync-off  .sync-dot { background: var(--text-secondary); }
+  #syncStatusBtn.sync-pend .sync-dot { background: #f59e0b; }
+  #syncStatusBtn.sync-err  .sync-dot { background: #ef4444; }
+  #syncStatusBtn.sync-spin .sync-dot {
+    background: var(--gold);
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* Modal de sincronización */
+  #syncModal .modal-box {
+    max-width: 400px;
+    width: calc(100vw - 32px);
+  }
+  .sync-modal-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 16px;
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 4px;
+  }
+  .sync-modal-tab {
+    flex: 1;
+    padding: 8px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .sync-modal-tab.active {
+    background: var(--card-bg);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: var(--shadow-card);
+  }
+  .sync-panel { display: none; }
+  .sync-panel.active { display: block; }
+
+  /* Sesiones lista */
+  .session-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 8px;
+  }
+  .session-item:last-child { border-bottom: none; }
+  .session-info { flex: 1; min-width: 0; }
+  .session-label { font-size: 13px; font-weight: 600; color: var(--text); }
+  .session-meta  { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .session-current { font-size: 10px; background: var(--gold-muted,rgba(212,175,55,0.15));
+    color: var(--gold); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+  .session-revoke { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--text-secondary); font-size: 12px; cursor: pointer; }
+  .session-revoke:hover { border-color: #ef4444; color: #ef4444; }
+
+  /* Outbox badge en sección Más */
+  .sync-outbox-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    padding: 4px 10px;
+    background: var(--surface);
+    border-radius: 20px;
+  }
+  .sync-outbox-badge.has-pending { color: #f59e0b; }
+  .sync-outbox-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--text-secondary);
+  }
+  .sync-outbox-badge.has-pending .sync-outbox-dot { background: #f59e0b; }
+
+  /* Sidebar sync indicator */
+  .sidebar-sync {
+    margin-top: auto;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+  .sidebar-sync:hover { color: var(--text); }
+  .sidebar-sync-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--text-secondary); flex-shrink: 0;
+  }
+  .sidebar-sync.ok .sidebar-sync-dot  { background: #22c55e; }
+  .sidebar-sync.pend .sidebar-sync-dot{ background: #f59e0b; }
+  .sidebar-sync.err .sidebar-sync-dot { background: #ef4444; }
 </style>
 </head>
 <body>
 
 <div class="app-container">
+  <!-- DESKTOP SIDEBAR -->
+  <aside class="sidebar" id="desktopSidebar" aria-label="Navegación principal">
+    <div class="sidebar-brand">
+      <div class="sidebar-logo"><i class="ti ti-building-store"></i></div>
+      <div>
+        <div class="sidebar-title">Appmor</div>
+        <div class="sidebar-sub">Gestión de Turno</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-tab sidebar-tab active" data-page="inicio" onclick="navTo('inicio')">
+        <i class="ti ti-home"></i>
+        <span>Inicio</span>
+      </button>
+      <button class="nav-tab sidebar-tab" data-page="turno" onclick="navTo('turno')">
+        <i class="ti ti-clipboard-list"></i>
+        <span>Turnos</span>
+      </button>
+      <button class="nav-tab sidebar-tab" data-page="equipo" onclick="navTo('equipo')">
+        <i class="ti ti-users"></i>
+        <span>Equipo</span>
+      </button>
+      <button class="nav-tab sidebar-tab" data-page="informes" onclick="navTo('informes')">
+        <i class="ti ti-file-text"></i>
+        <span>Informes</span>
+      </button>
+      <button class="nav-tab sidebar-tab" data-page="mas" onclick="navTo('mas')">
+        <i class="ti ti-dots"></i>
+        <span>Más</span>
+      </button>
+    </nav>
+    <div class="sidebar-sync sync-off" id="sidebarSync" onclick="openSyncModal()" title="Sincronización en la nube">
+      <span class="sidebar-sync-dot"></span>
+      <span id="sidebarSyncLabel">Sin conexión</span>
+    </div>
+  </aside>
+
+  <div class="app-main">
   <!-- TOP BAR -->
   <div class="topbar">
     <div class="topbar-title">
-      <span id="headerTitleText">Turno Activo</span>
+      <span id="headerTitleText">Inicio</span>
       <div class="topbar-sub" id="topbarFecha"></div>
     </div>
+    <button id="syncStatusBtn" class="sync-off" onclick="openSyncModal()" title="Sincronización en la nube" aria-label="Estado de sincronización">
+      <span class="sync-dot"></span>
+      <span id="syncStatusLabel">Sin conexión</span>
+    </button>
     <button class="topbar-action" id="themeToggleBtnTop" onclick="toggleTheme()" title="Cambiar tema"><i class="ti ti-sun"></i></button>
   </div>
 
   <!-- STATUS CHIPS -->
   <div class="status-bar" id="statusBar"></div>
 
-  <!-- VIEWPORT FOR PAGE SLIDING -->
+  <!-- VIEWPORT FOR INDEPENDENT PAGES -->
   <div class="viewport">
     <div class="pages-slider" id="pagesSlider">
-      
-      <!-- PAGE: TURNO (Active shift) -->
+
+      <!-- PAGE: INICIO (Dashboard) -->
+      <div class="page-slide active" id="tab-inicio">
+        <div class="section-title" style="margin-top:0">Resumen del Turno</div>
+        <div class="kpi-grid" id="dashboardKpis"></div>
+
+        <div class="section-title">Accesos rápidos</div>
+        <div class="quick-actions-grid">
+          <button class="quick-action-btn" onclick="quickAddPersonal()">
+            <i class="ti ti-user-plus"></i>
+            <span>Sumar personal</span>
+          </button>
+          <button class="quick-action-btn" onclick="quickAddIncidencia()">
+            <i class="ti ti-alert-triangle"></i>
+            <span>Incidencia</span>
+          </button>
+          <button class="quick-action-btn" onclick="navTo('equipo')">
+            <i class="ti ti-star"></i>
+            <span>Evaluar equipo</span>
+          </button>
+          <button class="quick-action-btn" onclick="quickIrACierre()">
+            <i class="ti ti-sparkles"></i>
+            <span>Cierre con IA</span>
+          </button>
+        </div>
+
+        <div class="dashboard-grid">
+          <div>
+            <div class="section-title" style="margin-top:0">Estado actual</div>
+            <div id="dashboardTurnoResumen"></div>
+
+            <div class="section-title">Actividad reciente</div>
+            <div id="dashboardActividad"></div>
+          </div>
+
+          <div>
+            <div class="section-title" style="margin-top:0">Último informe</div>
+            <div id="dashboardUltimoInforme"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGE: TURNOS (Personal, eventos, incidencias y cierre con IA) -->
       <div class="page-slide" id="tab-turno">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <div class="section-title" style="margin:0">Personal en turno</div>
           <button class="btn btn-sm btn-secondary" onclick="showAddEmpleado()" style="font-size:12px;gap:4px;padding:8px 14px"><i class="ti ti-plus" style="font-size:14px"></i> Agregar</button>
         </div>
         <div id="empleadosContainer"></div>
-      </div>
-      
-      <!-- PAGE: CIERRE (Closing Shift & Evaluation) -->
-      <div class="page-slide" id="tab-cierre">
-        <div class="alert alert-amber">
-          <i class="ti ti-info-circle"></i>
-          <div>Evaluá el desempeño de cada empleado en turno y generá el informe diario formal.</div>
+
+        <div class="cierre-divider" id="cierreSection">
+          <div class="alert alert-amber">
+            <i class="ti ti-info-circle"></i>
+            <div>Registrá incidencias, observaciones generales y generá el informe diario formal con IA.</div>
+          </div>
+
+          <div class="cierre-bottom-grid" style="margin-top:16px">
+            <div>
+              <div class="section-title" style="margin-top:0">Incidencias del turno</div>
+              <div id="incidenciasContainer"></div>
+              <button class="btn-add" onclick="showAddIncidencia()" style="margin-bottom:16px"><i class="ti ti-plus"></i> Agregar incidencia general</button>
+            </div>
+
+            <div class="form-group">
+              <label>Observaciones generales del turno</label>
+              <textarea id="obsGenerales" rows="3" placeholder="Comentarios o notas adicionales..." oninput="handleObsInput(this.value)" onblur="flushCierreDrafts()"></textarea>
+            </div>
+          </div>
+
+          <div id="turnstileWidget" style="display:flex;justify-content:center;margin-bottom:14px;"></div>
+
+          <button class="btn btn-primary btn-full" id="btnGenerar" onclick="generarInforme()" style="margin-bottom:24px">
+            <i class="ti ti-sparkles"></i> Generar informe con IA
+          </button>
         </div>
-        
-        <div class="section-title">Evaluación de Personal</div>
+      </div>
+
+      <!-- PAGE: EQUIPO (Evaluaciones y plantilla) -->
+      <div class="page-slide" id="tab-equipo">
+        <div class="section-title" style="margin-top:0">Evaluación de Personal en Turno</div>
         <div id="evalContainer"></div>
-        
-        <div class="section-title">Incidencias del turno</div>
-        <div id="incidenciasContainer"></div>
-        <button class="btn-add" onclick="showAddIncidencia()" style="margin-bottom:16px"><i class="ti ti-plus"></i> Agregar incidencia general</button>
-        
-        <div class="form-group">
-          <label>Observaciones generales del turno</label>
-          <textarea id="obsGenerales" rows="3" placeholder="Comentarios o notas adicionales..." oninput="handleObsInput(this.value)" onblur="flushCierreDrafts()"></textarea>
-        </div>
-        
-        <div id="turnstileWidget" style="display:flex;justify-content:center;margin-bottom:14px;"></div>
 
-        <button class="btn btn-primary btn-full" id="btnGenerar" onclick="generarInforme()" style="margin-bottom:24px">
-          <i class="ti ti-sparkles"></i> Generar informe con IA
-        </button>
-      </div>
-
-      <!-- PAGE: HISTORIAL (List of generated reports) -->
-      <div class="page-slide" id="tab-historial-list">
-        <div class="section-title">Historial de informes</div>
-        <div id="historialListContainer"></div>
-      </div>
-      
-      <!-- PAGE: CONFIG (Settings) -->
-      <div class="page-slide" id="tab-config">
-        <div class="section-title">Detalles del Local</div>
-        <div class="card">
-          <div class="settings-row" style="padding-top:0">
-            <div>
-              <div class="settings-label">Nombre del local</div>
-              <div class="settings-sub" id="cfgLocalDisplay"></div>
-            </div>
-            <span class="settings-action" onclick="editConfig('local')"><i class="ti ti-edit"></i></span>
-          </div>
-          <div class="settings-row" style="border-bottom:none;padding-bottom:0">
-            <div>
-              <div class="settings-label">Encargada de turno</div>
-              <div class="settings-sub" id="cfgEncargadaDisplay"></div>
-            </div>
-            <span class="settings-action" onclick="editConfig('encargada')"><i class="ti ti-edit"></i></span>
-          </div>
-        </div>
-        
-        <div class="section-title" style="display:none">Servicio IA</div>
-        <div class="card" style="display:none">
-          <div class="form-group" style="margin-bottom:0">
-            <label for="cfgProvider">Proveedor de IA</label>
-            <select id="cfgProvider" onchange="saveProvider(this.value)">
-              <option value="groq">Groq</option>
-            </select>
-          </div>
-        </div>
-        
         <div class="section-title">Plantilla de Empleados</div>
         <div class="card">
           <div id="empListConfig"></div>
           <button class="btn-add" style="margin-top:12px" onclick="showAddEmpleadoConfig()"><i class="ti ti-plus"></i> Agregar empleado</button>
         </div>
-        
-        <div class="section-title">Gestión de datos</div>
-        <div class="card">
-          <button class="btn btn-danger btn-full" onclick="resetTurno()" style="margin-bottom:10px;"><i class="ti ti-refresh"></i> Nuevo turno (Limpiar turno actual)</button>
-          <button class="btn btn-secondary btn-full" onclick="resetApp()" style="border-color:var(--red); color:var(--red);"><i class="ti ti-trash"></i> Restablecer de fábrica (Borrar todo)</button>
+      </div>
+
+      <!-- PAGE: INFORMES (Historial, vista previa, copiar y compartir) -->
+      <div class="page-slide" id="tab-informes">
+        <div class="section-title" style="margin-top:0">Historial de informes</div>
+        <div id="historialListContainer"></div>
+      </div>
+
+      <!-- PAGE: MAS (Configuración, apariencia y gestión de datos) -->
+      <div class="page-slide" id="tab-mas">
+        <div class="config-grid">
+          <div class="config-section">
+            <div class="section-title">Detalles del Local</div>
+            <div class="card">
+              <div class="settings-row" style="padding-top:0">
+                <div>
+                  <div class="settings-label">Nombre del local</div>
+                  <div class="settings-sub" id="cfgLocalDisplay"></div>
+                </div>
+                <span class="settings-action" onclick="editConfig('local')"><i class="ti ti-edit"></i></span>
+              </div>
+              <div class="settings-row" style="border-bottom:none;padding-bottom:0">
+                <div>
+                  <div class="settings-label">Encargada de turno</div>
+                  <div class="settings-sub" id="cfgEncargadaDisplay"></div>
+                </div>
+                <span class="settings-action" onclick="editConfig('encargada')"><i class="ti ti-edit"></i></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="config-section">
+            <div class="section-title">Apariencia</div>
+            <div class="card">
+              <div class="settings-row" style="border-bottom:none;padding-top:0;padding-bottom:0">
+                <div>
+                  <div class="settings-label">Tema de la aplicación</div>
+                  <div class="settings-sub" id="cfgTemaDisplay">Oscuro</div>
+                </div>
+                <button class="settings-action" id="themeToggleBtn" onclick="toggleTheme()" title="Cambiar tema"><i class="ti ti-sun"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-title" style="display:none">Servicio IA</div>
+          <div class="card" style="display:none">
+            <div class="form-group" style="margin-bottom:0">
+              <label for="cfgProvider">Proveedor de IA</label>
+              <select id="cfgProvider" onchange="saveProvider(this.value)">
+                <option value="groq">Groq</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="config-section">
+            <div class="section-title">Gestión de datos</div>
+            <div class="card">
+              <button class="btn btn-danger btn-full" onclick="resetTurno()" style="margin-bottom:10px;"><i class="ti ti-refresh"></i> Nuevo turno (Limpiar turno actual)</button>
+              <button class="btn btn-danger btn-full" onclick="resetApp()"><i class="ti ti-trash"></i> Restablecer de fábrica (Borrar todo)</button>
+            </div>
+          </div>
+
+          <div class="config-section">
+            <div class="section-title">Sincronización en la nube</div>
+            <div class="card">
+              <div class="settings-row" style="padding-top:0">
+                <div>
+                  <div class="settings-label">Estado de conexión</div>
+                  <div class="settings-sub" id="syncCardStatus">No conectado</div>
+                </div>
+                <button class="settings-action" onclick="openSyncModal()" title="Gestionar sincronización"><i class="ti ti-cloud"></i></button>
+              </div>
+              <div class="settings-row" style="border-top:1px solid var(--border);margin-top:4px;padding-top:10px">
+                <div>
+                  <div class="settings-label">Cambios pendientes</div>
+                  <div class="settings-sub" id="syncOutboxCount">0 operaciones</div>
+                </div>
+                <span class="sync-outbox-badge" id="syncOutboxBadge">
+                  <span class="sync-outbox-dot"></span>
+                  <span id="syncOutboxBadgeLabel">Al día</span>
+                </span>
+              </div>
+              <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn btn-secondary" style="flex:1;min-width:120px" onclick="syncNow()"><i class="ti ti-refresh"></i> Sincronizar ahora</button>
+                <button class="btn btn-secondary" style="flex:1;min-width:120px" onclick="openSyncModal()"><i class="ti ti-devices"></i> Dispositivos</button>
+              </div>
+              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn btn-secondary" style="flex:1;min-width:140px" onclick="migrateLocalDataToCloud()"><i class="ti ti-upload"></i> Migrar datos locales</button>
+                <button class="btn btn-secondary" style="flex:1;min-width:140px" onclick="toggleSyncBackupsPanel()"><i class="ti ti-history"></i> Respaldos</button>
+              </div>
+              <div id="syncRecoveryBox" style="display:none;margin-top:12px;padding:12px;border-radius:12px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);">
+                <div style="font-size:13px;font-weight:600;color:#f59e0b;margin-bottom:4px;" id="syncRecoveryTitle">
+                  Operaciones de turno archivado pendientes de recuperación
+                </div>
+                <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;" id="syncRecoveryDesc">
+                  Estos cambios pertenecen a un turno que ya fue cerrado en otro dispositivo. No se eliminarán automáticamente.
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button class="btn btn-secondary" style="flex:1;min-width:120px" onclick="exportArchivedRecoveryOps()"><i class="ti ti-download"></i> Exportar JSON</button>
+                  <button class="btn btn-primary" style="flex:1;min-width:140px" onclick="reassignArchivedOpsToCurrentShift()"><i class="ti ti-arrow-forward-up"></i> Reasignar al turno actual</button>
+                </div>
+              </div>
+              <div id="syncBackupsPanel" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                  <span style="font-size:12px;font-weight:600;color:var(--text-secondary);">RESPALDOS EN LA NUBE</span>
+                  <button class="settings-action" onclick="loadSyncBackups()" title="Actualizar respaldos"><i class="ti ti-refresh"></i></button>
+                </div>
+                <div id="syncBackupsList" style="font-size:13px;color:var(--text-secondary);">Tocá actualizar para cargar respaldos.</div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -840,21 +1626,25 @@
 
   <!-- FLOATING BOTTOM NAV BAR -->
   <nav class="bottom-nav">
-    <button class="nav-tab active" onclick="navTo('turno')">
+    <button class="nav-tab active" data-page="inicio" onclick="navTo('inicio')">
+      <i class="ti ti-home"></i>
+      <span>Inicio</span>
+    </button>
+    <button class="nav-tab" data-page="turno" onclick="navTo('turno')">
       <i class="ti ti-clipboard-list"></i>
-      <span>Turno</span>
+      <span>Turnos</span>
     </button>
-    <button class="nav-tab" onclick="navTo('cierre')">
-      <i class="ti ti-file-check"></i>
-      <span>Cierre</span>
+    <button class="nav-tab" data-page="equipo" onclick="navTo('equipo')">
+      <i class="ti ti-users"></i>
+      <span>Equipo</span>
     </button>
-    <button class="nav-tab" onclick="navTo('historial-list')">
-      <i class="ti ti-history"></i>
-      <span>Historial</span>
+    <button class="nav-tab" data-page="informes" onclick="navTo('informes')">
+      <i class="ti ti-file-text"></i>
+      <span>Informes</span>
     </button>
-    <button class="nav-tab" onclick="navTo('config')">
-      <i class="ti ti-settings"></i>
-      <span>Ajustes</span>
+    <button class="nav-tab" data-page="mas" onclick="navTo('mas')">
+      <i class="ti ti-dots"></i>
+      <span>Más</span>
     </button>
   </nav>
 
@@ -878,6 +1668,7 @@
     <div class="subpage-content">
       <div id="historialDetalle"></div>
     </div>
+  </div>
   </div>
 </div>
 
@@ -1039,13 +1830,49 @@ function initTurnstileWidget() {
   });
 }
 
-window.onTurnstileLoad = initTurnstileWidget;
+window.onTurnstileLoad = function() {
+  initTurnstileWidget();
+  if (typeof initSyncTurnstileWidget === 'function') initSyncTurnstileWidget();
+};
 
 function resetTurnstileWidget() {
   turnstileToken = '';
   if (window.turnstile && turnstileWidgetId !== null && typeof window.turnstile.reset === 'function') {
     try {
       window.turnstile.reset(turnstileWidgetId);
+    } catch (_) {}
+  }
+}
+
+let syncTurnstileToken = '';
+let syncTurnstileWidgetId = null;
+
+function initSyncTurnstileWidget() {
+  const container = document.getElementById('syncTurnstileWidget');
+  if (!container || syncTurnstileWidgetId !== null || !window.turnstile || typeof window.turnstile.render !== 'function') {
+    return;
+  }
+  const theme = (localStorage.getItem('appTheme') || 'dark') === 'light' ? 'light' : 'dark';
+  syncTurnstileWidgetId = window.turnstile.render(container, {
+    sitekey: TURNSTILE_SITE_KEY,
+    theme,
+    callback: (token) => {
+      syncTurnstileToken = typeof token === 'string' ? token : '';
+    },
+    'expired-callback': () => {
+      syncTurnstileToken = '';
+    },
+    'error-callback': () => {
+      syncTurnstileToken = '';
+    },
+  });
+}
+
+function resetSyncTurnstileWidget() {
+  syncTurnstileToken = '';
+  if (window.turnstile && syncTurnstileWidgetId !== null && typeof window.turnstile.reset === 'function') {
+    try {
+      window.turnstile.reset(syncTurnstileWidgetId);
     } catch (_) {}
   }
 }
@@ -1092,12 +1919,18 @@ function setHistorial(h) {
 
 let currentEventoEmpId = null;
 let currentPageIndex = 0;
-const PAGES = ['turno', 'cierre', 'historial-list', 'config'];
+const PAGES = ['inicio', 'turno', 'equipo', 'informes', 'mas'];
+const PAGE_ALIASES = {
+  'cierre': 'turno',
+  'historial-list': 'informes',
+  'config': 'mas'
+};
 const PAGE_TITLES = {
-  'turno': 'Turno Activo',
-  'cierre': 'Cierre de Turno',
-  'historial-list': 'Historial',
-  'config': 'Configuración'
+  'inicio': 'Inicio',
+  'turno': 'Turnos',
+  'equipo': 'Equipo',
+  'informes': 'Informes',
+  'mas': 'Más'
 };
 
 // ─── INIT ────────────────────────────────────────────────────────────────────
@@ -1115,9 +1948,10 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('appMigrationCleanDefaultEmployees', 'true');
   }
   
-  // Set up touch gestures
+  // Set up touch gestures & virtual keyboard support
   setupSwipeGestures();
   setupModalDismissGestures();
+  setupVirtualKeyboardSupport();
   
   // Load configurations and purge any legacy API key from localStorage
   cleanupLegacyApiKeys();
@@ -1130,6 +1964,42 @@ document.addEventListener('DOMContentLoaded', () => {
   initTurnstileWidget();
 });
 
+function setupVirtualKeyboardSupport() {
+  const appContainer = document.querySelector('.app-container');
+  const vv = window.visualViewport;
+
+  if (vv && appContainer) {
+    const syncViewport = () => {
+      const keyboardOpen = vv.height < window.innerHeight * 0.78;
+      document.body.classList.toggle('keyboard-open', keyboardOpen);
+      appContainer.style.height = keyboardOpen ? `${vv.height}px` : '100dvh';
+    };
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+  }
+
+  document.addEventListener('focusin', (e) => {
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    if (!target.matches('input, textarea, select')) return;
+    setTimeout(() => {
+      try {
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (_) {}
+    }, 180);
+  });
+
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (!active || !active.matches || !active.matches('input, textarea, select')) {
+        document.body.classList.remove('keyboard-open');
+        if (appContainer) appContainer.style.height = '100dvh';
+      }
+    }, 120);
+  });
+}
+
 function updateTopbarFecha() {
   const s = getState();
   document.getElementById('topbarFecha').textContent = s.fecha || new Date().toLocaleDateString('es-AR');
@@ -1138,33 +2008,212 @@ function updateTopbarFecha() {
 // ─── NAVIGATION ──────────────────────────────────────────────────────────────
 function navTo(page, data) {
   flushCierreDrafts();
+  page = PAGE_ALIASES[page] || page;
   const index = PAGES.indexOf(page);
   if (index === -1) return;
   
   currentPageIndex = index;
   
-  // Scroll/Slide the slider
-  const slider = document.getElementById('pagesSlider');
-  slider.style.transform = `translateX(-${index * 25}%)`;
+  // Switch independent page views via .active class
+  const slides = document.querySelectorAll('.page-slide');
+  slides.forEach(slide => {
+    slide.classList.toggle('active', slide.id === `tab-${page}`);
+  });
   
-  // Update Nav tabs
+  // Update Nav tabs (bottom nav & desktop sidebar)
   const tabs = document.querySelectorAll('.nav-tab');
   tabs.forEach((tab, i) => {
-    if (i === index) {
-      tab.classList.add('active');
-    } else {
-      tab.classList.remove('active');
-    }
+    const isMatch = tab.dataset.page ? tab.dataset.page === page : (i % PAGES.length) === index;
+    tab.classList.toggle('active', isMatch);
   });
 
-  // Update topbar title
+  // Update topbar title & contextual status bar
   document.getElementById('headerTitleText').textContent = PAGE_TITLES[page];
+  document.body.classList.toggle('show-status-bar', page === 'turno' || page === 'equipo');
 
   // Render updates
-  if (page === 'turno') renderTurno();
-  if (page === 'cierre') renderCierre();
-  if (page === 'config') renderConfig();
-  if (page === 'historial-list') updateHistorialList();
+  if (page === 'inicio') renderInicio();
+  if (page === 'turno') { renderTurno(); renderCierre(); }
+  if (page === 'equipo') renderEquipo();
+  if (page === 'informes') updateHistorialList();
+  if (page === 'mas') renderConfig();
+}
+
+function quickAddPersonal() {
+  navTo('turno');
+  showAddEmpleado();
+}
+
+function quickAddIncidencia() {
+  navTo('turno');
+  showAddIncidencia();
+}
+
+function quickIrACierre() {
+  navTo('turno');
+  setTimeout(() => {
+    const target = document.getElementById('cierreSection');
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 60);
+}
+
+function renderEquipo() {
+  renderCierre();
+  renderEmpListConfig();
+}
+
+function renderInicio() {
+  const s = getState();
+  const c = getConfig();
+  const emps = s.empleadosEnTurno || [];
+  const incs = s.incidencias || [];
+  const historial = getHistorial();
+  const plantilla = getEmpleados();
+
+  let totalEventos = 0;
+  let evaluados = 0;
+  const actividades = [];
+
+  emps.forEach(emp => {
+    const evs = emp.eventos || [];
+    totalEventos += evs.length;
+    if (emp.eval) evaluados++;
+    evs.forEach(ev => {
+      actividades.push({
+        titulo: ev.desc || 'Evento',
+        meta: `${emp.nombre} · ${ev.tipo || 'evento'} · ${ev.hora || ''}`,
+        dot: getEventDot(ev.tipo)
+      });
+    });
+  });
+
+  incs.forEach(inc => {
+    const empNombre = inc.empId ? (emps.find(e => e.id === inc.empId)?.nombre || '') : '';
+    actividades.push({
+      titulo: inc.titulo || 'Incidencia',
+      meta: `${empNombre ? empNombre + ' · ' : 'General · '}${inc.hora || ''}`,
+      dot: 'event-dot-red'
+    });
+  });
+
+  const kpiEl = document.getElementById('dashboardKpis');
+  if (kpiEl) {
+    kpiEl.innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">En turno</span><span class="kpi-icon"><i class="ti ti-users"></i></span></div>
+        <div class="kpi-value">${emps.length}</div>
+        <div class="kpi-sub">${plantilla.length} en plantilla</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">Eventos</span><span class="kpi-icon"><i class="ti ti-clipboard-check"></i></span></div>
+        <div class="kpi-value">${totalEventos}</div>
+        <div class="kpi-sub">${evaluados}/${emps.length} evaluados</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">Incidencias</span><span class="kpi-icon"><i class="ti ti-alert-triangle"></i></span></div>
+        <div class="kpi-value">${incs.length}</div>
+        <div class="kpi-sub">Turno actual</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top"><span class="kpi-label">Informes</span><span class="kpi-icon"><i class="ti ti-file-text"></i></span></div>
+        <div class="kpi-value">${historial.length}</div>
+        <div class="kpi-sub">En historial</div>
+      </div>
+    `;
+  }
+
+  const resumenEl = document.getElementById('dashboardTurnoResumen');
+  if (resumenEl) {
+    if (!emps.length && !incs.length) {
+      resumenEl.innerHTML = `
+        <div class="card">
+          <div class="empty" style="padding:18px 8px">
+            <i class="ti ti-sun"></i>
+            Todavía no hay personal asignado al turno de hoy.<br>
+            <button class="btn btn-sm btn-primary" style="margin:12px auto 0;display:inline-flex;width:auto" onclick="quickAddPersonal()"><i class="ti ti-plus"></i> Agregar personal</button>
+          </div>
+        </div>
+      `;
+    } else {
+      resumenEl.innerHTML = `
+        <div class="card">
+          <div style="font-size:15px;font-weight:700;color:var(--text-primary)">${escapeHtml(c.local)}</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:3px">Encargada: ${escapeHtml(c.encargada)} · ${escapeHtml(s.fecha || '')}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+            <span class="tag tag-purple">${emps.length} en turno</span>
+            <span class="tag tag-green">${evaluados} evaluados</span>
+            <span class="tag tag-amber">${incs.length} incidencias</span>
+          </div>
+          <div class="inline-actions" style="margin-top:14px">
+            <button class="btn btn-sm btn-secondary" onclick="navTo('turno')"><i class="ti ti-clipboard-list"></i> Gestionar turno</button>
+            <button class="btn btn-sm btn-primary" onclick="quickIrACierre()"><i class="ti ti-sparkles"></i> Cerrar turno</button>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  const actEl = document.getElementById('dashboardActividad');
+  if (actEl) {
+    if (!actividades.length) {
+      actEl.innerHTML = `
+        <div class="card">
+          <div class="empty" style="padding:18px 8px">
+            <i class="ti ti-activity"></i>
+            Sin actividad registrada en el turno actual.
+          </div>
+        </div>
+      `;
+    } else {
+      const recientes = actividades.slice(-4).reverse();
+      actEl.innerHTML = `
+        <div class="card">
+          <div class="activity-list">
+            ${recientes.map(a => `
+              <div class="activity-item">
+                <div class="event-dot ${a.dot}" style="margin-top:5px"></div>
+                <div class="activity-body">
+                  <div class="activity-title">${escapeHtml(a.titulo)}</div>
+                  <div class="activity-meta">${escapeHtml(a.meta)}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  const ultimoEl = document.getElementById('dashboardUltimoInforme');
+  if (ultimoEl) {
+    if (!historial.length) {
+      ultimoEl.innerHTML = `
+        <div class="card">
+          <div class="empty" style="padding:18px 8px">
+            <i class="ti ti-file-off"></i>
+            Todavía no se generaron informes.<br>Completá el turno y generá el primero con IA.
+          </div>
+        </div>
+      `;
+    } else {
+      const lastIdx = historial.length - 1;
+      const last = historial[lastIdx];
+      ultimoEl.innerHTML = `
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="font-size:15px;font-weight:700;color:var(--accent)">${escapeHtml(last.fecha)}</div>
+            <div style="font-size:12px;color:var(--text-secondary)">${Number(last.empleados) || 0} emp · ${Number(last.incidencias) || 0} inc</div>
+          </div>
+          <div class="latest-report-snippet">${escapeHtml(last.texto || '')}</div>
+          <div class="inline-actions">
+            <button class="btn btn-sm btn-secondary" onclick="showHistorialDetalle(${lastIdx})"><i class="ti ti-eye"></i> Ver</button>
+            <button class="btn btn-sm btn-secondary" onclick="copyHistorial(${lastIdx})"><i class="ti ti-copy"></i> Copiar</button>
+            <button class="btn btn-sm btn-secondary" onclick="shareHistorial(${lastIdx})"><i class="ti ti-share"></i> Compartir</button>
+          </div>
+        </div>
+      `;
+    }
+  }
 }
 
 function openSubpage(id) {
@@ -1184,17 +2233,29 @@ function updateHistorialList() {
     return;
   }
   
-  container.innerHTML = h.slice().reverse().map((item, i) => `
-    <div class="history-item" onclick="showHistorialDetalle(${h.length - 1 - i})">
+  container.innerHTML = h.slice().reverse().map((item, i) => {
+    const realIdx = h.length - 1 - i;
+    return `
+    <div class="history-item" onclick="showHistorialDetalle(${realIdx})">
       <div class="history-date">${escapeHtml(item.fecha)}</div>
       <div class="history-meta">${Number(item.empleados) || 0} empleados · ${Number(item.incidencias) || 0} incidencias</div>
+      <div class="latest-report-snippet" style="-webkit-line-clamp:2;margin:8px 0 10px">${escapeHtml(item.texto || '')}</div>
+      <div class="inline-actions">
+        <button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); showHistorialDetalle(${realIdx})"><i class="ti ti-eye"></i> Ver</button>
+        <button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); copyHistorial(${realIdx})"><i class="ti ti-copy"></i> Copiar</button>
+        <button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); shareHistorial(${realIdx})"><i class="ti ti-share"></i> Compartir</button>
+      </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 // ─── RENDER ALL ───────────────────────────────────────────────────────────────
 function renderAll() {
+  renderInicio();
   renderTurno();
+  renderCierre();
+  renderConfig();
   updateStatusBar();
 }
 
@@ -1304,7 +2365,7 @@ function showAddEmpleado() {
         ${disponibles.map(e => `
           <button onclick="addEmpToTurno('${escapeHtml(e.id)}')" style="display:flex;align-items:center;gap:12px;width:100%;padding:12px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;margin-bottom:8px;color:var(--text-primary); text-align:left;">
             <div class="avatar ${AVATAR_CLASSES[e.color % AVATAR_CLASSES.length]}" style="width:36px;height:36px;font-size:13px">${escapeHtml(e.nombre.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>
-            <div>
+            <div style="flex:1;min-width:0;overflow-wrap:anywhere">
               <div style="font-size:14px;font-weight:600">${escapeHtml(e.nombre)}</div>
               <div style="font-size:11px;color:var(--text-secondary)">${escapeHtml(e.rol || '')}</div>
             </div>
@@ -1333,8 +2394,12 @@ function addEmpToTurno(empId) {
   if (!emp) return;
   let s = getState();
   s.empleadosEnTurno = s.empleadosEnTurno || [];
-  s.empleadosEnTurno.push({ id: emp.id, nombre: emp.nombre, rol: emp.rol, colorIdx: emp.color, eventos: [], eval: null, evalComentario: '' });
+  const seId = crypto.randomUUID();
+  const entry = { seId, id: emp.id, nombre: emp.nombre, rol: emp.rol, colorIdx: emp.color, eventos: [], eval: null, evalComentario: '', eval_score_rev: 0, eval_comentario_rev: 0 };
+  s.empleadosEnTurno.push(entry);
   setState(s);
+  enqueueSyncShiftEnsure(s);
+  enqueueSyncShiftEmployee(entry);
   closeModal('modalEmpleado');
   renderTurno();
   showToast(`${emp.nombre} agregado`);
@@ -1358,7 +2423,8 @@ function resetSwipeCard(idx) {
 async function removeEmpFromTurno(idx) {
   let s = getState();
   if (!s.empleadosEnTurno || !s.empleadosEnTurno[idx]) return;
-  const nombre = s.empleadosEnTurno[idx].nombre;
+  const target = s.empleadosEnTurno[idx];
+  const nombre = target.nombre;
   const ok = await showCustomConfirm(`¿Quitar a ${nombre} del turno? Se perderán sus eventos.`);
   if (!ok) {
     resetSwipeCard(idx);
@@ -1366,6 +2432,7 @@ async function removeEmpFromTurno(idx) {
   }
   s.empleadosEnTurno.splice(idx, 1);
   setState(s);
+  enqueueSyncShiftEmployee(target, true);
   renderTurno();
   showToast(`${nombre} quitado`);
 }
@@ -1386,9 +2453,16 @@ function saveEvento() {
   const desc = document.getElementById('eventoDesc').value.trim();
   if (!desc) { showToast('Escribe una descripción'); return; }
   let s = getState();
+  const emp = s.empleadosEnTurno[currentEventoEmpId];
+  if (!emp) return;
+  if (!emp.seId) emp.seId = crypto.randomUUID();
   const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-  s.empleadosEnTurno[currentEventoEmpId].eventos.push({ tipo, desc, hora });
+  const ev = { id: crypto.randomUUID(), tipo, desc, hora };
+  emp.eventos.push(ev);
   setState(s);
+  enqueueSyncShiftEnsure(s);
+  enqueueSyncShiftEmployee(emp);
+  enqueueSyncShiftEvent(emp.seId, ev, false);
   closeModal('modalEvento');
   renderTurno();
   showToast('Evento registrado');
@@ -1396,8 +2470,11 @@ function saveEvento() {
 
 function deleteEvento(empIdx, evIdx) {
   let s = getState();
-  s.empleadosEnTurno[empIdx].eventos.splice(evIdx, 1);
+  const emp = s.empleadosEnTurno[empIdx];
+  if (!emp || !emp.eventos[evIdx]) return;
+  const removed = emp.eventos.splice(evIdx, 1)[0];
   setState(s);
+  if (removed && removed.id) enqueueSyncShiftEvent(emp.seId || emp.id, removed, true);
   renderTurno();
 }
 
@@ -1426,19 +2503,26 @@ function saveIncidencia() {
   let s = getState();
   s.incidencias = s.incidencias || [];
   const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-  s.incidencias.push({ titulo, desc, empId, hora });
+  const inc = { id: crypto.randomUUID(), titulo, desc, empId, hora };
+  s.incidencias.push(inc);
   setState(s);
+  enqueueSyncShiftEnsure(s);
+  enqueueSyncIncident(inc, false);
   closeModal('modalIncidencia');
   updateStatusBar();
-  if (currentPageIndex === 1) renderCierre();
+  renderCierre();
+  renderInicio();
   showToast('Incidencia registrada');
 }
 
 function deleteIncidencia(idx) {
   let s = getState();
-  s.incidencias.splice(idx, 1);
+  const removed = (s.incidencias || []).splice(idx, 1)[0];
   setState(s);
-  if (currentPageIndex === 1) renderCierre();
+  if (removed && removed.id) enqueueSyncIncident(removed, true);
+  updateStatusBar();
+  renderCierre();
+  renderInicio();
 }
 
 // ─── RENDER CIERRE ────────────────────────────────────────────────────────────
@@ -1521,6 +2605,8 @@ function clearCierreDraftTimers() {
 function flushCierreDrafts() {
   let s = getState();
   let changed = false;
+  let obsChanged = false;
+  const evalChangedEmps = [];
 
   if (obsDebounceTimer !== null) {
     clearTimeout(obsDebounceTimer);
@@ -1530,6 +2616,7 @@ function flushCierreDrafts() {
     s.obs = pendingObsValue;
     pendingObsValue = null;
     changed = true;
+    obsChanged = true;
   }
 
   Object.keys(evalCommentTimers).forEach(idx => {
@@ -1541,12 +2628,15 @@ function flushCierreDrafts() {
     if (s.empleadosEnTurno && s.empleadosEnTurno[idx]) {
       s.empleadosEnTurno[idx].evalComentario = pendingEvalComments[idxStr];
       changed = true;
+      evalChangedEmps.push(s.empleadosEnTurno[idx]);
     }
     delete pendingEvalComments[idxStr];
   });
 
   if (changed) {
     setState(s);
+    if (obsChanged) enqueueSyncShiftObs(s);
+    evalChangedEmps.forEach(emp => enqueueSyncShiftEmployee(emp, false, { onlyComentario: true }));
   }
 }
 
@@ -1560,6 +2650,7 @@ function handleObsInput(val) {
       s.obs = pendingObsValue;
       pendingObsValue = null;
       setState(s);
+      enqueueSyncShiftObs(s);
     }
   }, 250);
 }
@@ -1574,6 +2665,7 @@ function handleEvalComentarioInput(idx, val) {
       if (s.empleadosEnTurno && s.empleadosEnTurno[idx]) {
         s.empleadosEnTurno[idx].evalComentario = pendingEvalComments[idx];
         setState(s);
+        enqueueSyncShiftEmployee(s.empleadosEnTurno[idx], false, { onlyComentario: true });
       }
       delete pendingEvalComments[idx];
     }
@@ -1588,6 +2680,7 @@ function setEval(idx, val) {
   if (!s.empleadosEnTurno || !s.empleadosEnTurno[idx]) return;
   s.empleadosEnTurno[idx].eval = val;
   setState(s);
+  enqueueSyncShiftEmployee(s.empleadosEnTurno[idx], false, { onlyScore: true });
   renderCierre();
 }
 function setEvalComentario(idx, val) {
@@ -1600,6 +2693,7 @@ function setEvalComentario(idx, val) {
   if (!s.empleadosEnTurno || !s.empleadosEnTurno[idx]) return;
   s.empleadosEnTurno[idx].evalComentario = val;
   setState(s);
+  enqueueSyncShiftEmployee(s.empleadosEnTurno[idx], false, { onlyComentario: true });
 }
 
 let isGeneratingReport = false;
@@ -1829,14 +2923,17 @@ function shareReport() {
 
 function saveToHistorial(text, s) {
   const h = getHistorial();
-  h.push({
+  const entry = {
+    id: crypto.randomUUID(),
     fecha: s.fecha,
     texto: text,
     empleados: (s.empleadosEnTurno||[]).length,
     incidencias: (s.incidencias||[]).length,
     ts: Date.now()
-  });
+  };
+  h.push(entry);
   setHistorial(h);
+  enqueueSyncHistorial(entry);
   updateHistorialList();
 }
 
@@ -1857,7 +2954,8 @@ function showHistorialDetalle(idx) {
       </div>
       <div class="report-body" id="historialBodyText">${escapeHtml(item.texto)}</div>
       <div class="report-actions">
-        <button class="btn btn-secondary btn-full" onclick="copyHistorial(${idx})"><i class="ti ti-copy"></i> Copiar informe</button>
+        <button class="btn btn-secondary" style="flex:1" onclick="copyHistorial(${idx})"><i class="ti ti-copy"></i> Copiar informe</button>
+        <button class="btn btn-primary" style="flex:1" onclick="shareHistorial(${idx})"><i class="ti ti-share"></i> Compartir</button>
       </div>
     </div>
   `;
@@ -1868,9 +2966,11 @@ async function deleteHistorial(idx) {
   const ok = await showCustomConfirm('¿Eliminar este informe del historial?');
   if (!ok) return;
   const h = getHistorial();
-  h.splice(idx, 1);
+  const removed = h.splice(idx, 1)[0];
   setHistorial(h);
+  if (removed && removed.id) enqueueSyncHistorialDelete(removed.id);
   updateHistorialList();
+  renderInicio();
   closeSubpage('subpage-historial');
   showToast('Informe eliminado');
 }
@@ -1879,6 +2979,24 @@ function copyHistorial(idx) {
   const h = getHistorial();
   if (!h[idx]) return;
   copyTextSafe(h[idx].texto, 'Copiado');
+}
+
+async function shareHistorial(idx) {
+  const h = getHistorial();
+  const item = h[idx];
+  if (!item) return;
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: `Informe de Turno — ${item.fecha || ''}`,
+        text: item.texto || ''
+      });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  copyTextSafe(item.texto || '', 'Copiado para compartir');
 }
 
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
@@ -1955,6 +3073,7 @@ function saveConfigEdit() {
   const c = getConfig();
   c[key] = val;
   setConfig(c);
+  enqueueSyncConfig(key);
   closeModal('modalConfig');
   renderConfig();
   showToast('Guardado');
@@ -2036,10 +3155,13 @@ function editEmpleadoConfig(idx) {
 
 async function deleteEmpleadoConfig(idx) {
   const emps = getEmpleados();
-  const ok = await showCustomConfirm(`¿Eliminar a ${emps[idx].nombre}?`);
+  const target = emps[idx];
+  if (!target) return;
+  const ok = await showCustomConfirm(`¿Eliminar a ${target.nombre}?`);
   if (!ok) return;
   emps.splice(idx, 1);
   setEmpleados(emps);
+  enqueueSyncEmployee(target, true);
   renderEmpListConfig();
   showToast('Empleado eliminado');
 }
@@ -2051,19 +3173,37 @@ function saveEmpleado() {
   if (!nombre) { showToast('Escribe el nombre'); return; }
   
   let emps = getEmpleados();
+  let savedEmp = null;
+  let changedFields = {};
   if (editId) {
     const idx = emps.findIndex(e => e.id === editId);
-    if (idx >= 0) { emps[idx].nombre = nombre; emps[idx].rol = rol; }
+    if (idx >= 0) {
+      if (emps[idx].nombre !== nombre) changedFields.nombre = nombre;
+      if ((emps[idx].rol || '') !== rol) changedFields.rol = rol;
+      emps[idx].nombre = nombre;
+      emps[idx].rol = rol;
+      savedEmp = emps[idx];
+    }
   } else {
     const color = emps.length;
-    emps.push({ id: 'e' + Date.now(), nombre, rol, color });
+    savedEmp = { id: 'e' + Date.now(), nombre, rol, color, nombre_rev: 1, rol_rev: 1, color_rev: 1 };
+    emps.push(savedEmp);
+    changedFields = { nombre, rol, color };
   }
   setEmpleados(emps);
+  if (savedEmp) {
+    if (editId && Object.keys(changedFields).length > 0) {
+      enqueueSyncEmployeePatch(savedEmp, changedFields);
+    } else if (!editId) {
+      enqueueSyncEmployeePatch(savedEmp, changedFields, true);
+    }
+  }
   closeModal('modalEmpleado');
   renderEmpListConfig();
   
-  // Also refresh current active shift page if we were on it
-  if (currentPageIndex === 0) renderTurno();
+  // Also refresh current active shift page and dashboard
+  if (PAGES[currentPageIndex] === 'turno') renderTurno();
+  renderInicio();
   
   showToast(editId ? 'Empleado actualizado' : 'Empleado guardado');
 }
@@ -2072,23 +3212,122 @@ function saveEmpleado() {
 async function resetTurno() {
   const ok = await showCustomConfirm('¿Iniciar un nuevo turno? Se limpiarán todos los datos actuales.');
   if (!ok) return;
+  flushCierreDrafts();
   clearCierreDraftTimers();
-  const s = { fecha: new Date().toLocaleDateString('es-AR'), empleadosEnTurno: [], incidencias: [], obs: '' };
+
+  const hasCloudSession = !!(syncState.accessToken || syncState.refreshToken);
+  if (hasCloudSession) {
+    if (!syncState.accessToken && syncState.refreshToken) {
+      await refreshAccessToken();
+    }
+    if (!syncState.accessToken) {
+      showToast('Sesión expirada. Iniciá sesión para archivar el turno en la nube antes de limpiar.');
+      return;
+    }
+    // 1. Sincronizar operaciones pendientes antes de archivar
+    if (getOutbox().length > 0) {
+      setSyncStatus('spin', 'Sincronizando pendientes...');
+      await syncPush();
+      if (getOutbox().length > 0) {
+        setSyncStatus('pend', 'Pendiente');
+        showToast('Hay cambios pendientes sin sincronizar. Conectate a internet antes de cerrar el turno.');
+        return;
+      }
+    }
+    // 2. Archivar el turno en D1 antes de limpiarlo localmente
+    try {
+      setSyncStatus('spin', 'Archivando turno...');
+      const resp = await syncFetch('/shifts/archive-and-reset', { method: 'POST' });
+      if (!resp.ok) {
+        setSyncStatus('err', 'Error al archivar');
+        showToast('No se pudo archivar el turno en la nube. No se limpiaron los datos locales.');
+        return;
+      }
+      localStorage.removeItem('appmor_active_shift_id');
+      localStorage.removeItem('appmor_local_shift_seq');
+    } catch (e) {
+      setSyncStatus('err', 'Sin conexión');
+      showToast('Sin conexión: no se pudo confirmar el archivo remoto del turno.');
+      return;
+    }
+  }
+
+  const s = { fecha: new Date().toLocaleDateString('es-AR'), empleadosEnTurno: [], incidencias: [], obs: '', fecha_rev: 1, obs_rev: 1 };
   setState(s);
+  if (hasCloudSession) {
+    enqueueSyncShiftEnsure(s);
+    await syncNow().catch(() => {});
+  }
   closeSubpage('subpage-informe');
   navTo('turno');
   renderAll();
   showToast('Nuevo turno iniciado');
+  if (syncState.accessToken) setSyncStatus('ok', 'Sincronizado');
 }
 
 async function resetApp() {
-  const ok = await showCustomConfirm('¿Restablecer la aplicación de fábrica? Se borrarán todos los datos, empleados e historial, pero se conservará la configuración del local y proveedor.');
+  const ok = await showCustomConfirm('¿Restablecer la aplicación de fábrica? Se borrarán los datos locales, pero se conservará la configuración del local.');
   if (!ok) return;
+
+  flushCierreDrafts();
+
+  // Modo cloud: proteger outbox pendiente, guardar copia local y conservar D1 intacto
+  if (syncState.accessToken || syncState.refreshToken) {
+    let pending = getOutbox();
+    if (pending.length > 0) {
+      if (!syncState.accessToken && syncState.refreshToken) {
+        await refreshAccessToken();
+      }
+      if (syncState.accessToken) {
+        await syncPush();
+        pending = getOutbox();
+      }
+      if (pending.length > 0) {
+        showToast(`Bloqueado: hay ${pending.length} cambio(s) sin sincronizar en la outbox.`);
+        return;
+      }
+    }
+
+    const confirmCloud = await showCustomConfirm('Estás conectado a la nube. Se guardará una copia local de respaldo, se limpiará la caché local y se cerrará la sesión, SIN modificar los datos en D1. ¿Continuar?');
+    if (!confirmCloud) return;
+
+    // Guardar copia local antes de limpiar la caché
+    try {
+      const localBackup = {
+        savedAt: new Date().toISOString(),
+        empleados: safeGetJSON('empleados', []),
+        turnoState: getState(),
+        historial: safeGetJSON('historial', []),
+        turnoConfig: safeGetJSON('turnoConfig', {}),
+      };
+      localStorage.setItem('appmor_pre_reset_backup', JSON.stringify(localBackup));
+    } catch (_) {}
+
+    await syncClearSession();
+    localStorage.removeItem('appmor_server_seq');
+    localStorage.removeItem('appmor_last_sync');
+    localStorage.removeItem('appmor_active_shift_id');
+    localStorage.removeItem('appmor_local_shift_seq');
+    localStorage.removeItem('turnoState');
+    localStorage.removeItem('empleados');
+    localStorage.removeItem('historial');
+    location.reload();
+    return;
+  }
+
+  // Modo solo local: guardar copia local antes de limpiar
   const configBackup = localStorage.getItem('turnoConfig');
+  const preResetBackup = JSON.stringify({
+    savedAt: new Date().toISOString(),
+    empleados: safeGetJSON('empleados', []),
+    turnoState: getState(),
+    historial: safeGetJSON('historial', []),
+  });
   localStorage.clear();
   if (configBackup) {
     localStorage.setItem('turnoConfig', configBackup);
   }
+  try { localStorage.setItem('appmor_pre_reset_backup', preResetBackup); } catch (_) {}
   localStorage.setItem('appInitialized', 'true'); // Prevent seeding default employees again
   location.reload();
 }
@@ -2309,6 +3548,1395 @@ function setupCardSwipeGestures() {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ETAPA 5 — CLOUD SYNC
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ── Configuración ────────────────────────────────────────────────────────────
+const SYNC_WORKER_URL = 'https://appmor-sync.pabloliva1999.workers.dev'; // Cambiar tras deploy
+const GOOGLE_CLIENT_ID = '179867592159-uclul9pbul5155sa2ko1jmjv490r592f.apps.googleusercontent.com';
+const SYNC_DEVICE_LABEL = (() => {
+  let d = localStorage.getItem('appmor_device_label');
+  if (!d) {
+    d = (navigator.userAgent.includes('iPhone') ? 'iPhone' :
+         navigator.userAgent.includes('Android') ? 'Android' :
+         navigator.userAgent.includes('iPad') ? 'iPad' : 'PC') +
+        ' — ' + new Date().toLocaleDateString('es-AR');
+    localStorage.setItem('appmor_device_label', d);
+  }
+  return d;
+})();
+
+// ── Estado de sincronización ─────────────────────────────────────────────────
+let syncState = {
+  accessToken: null,
+  refreshToken: localStorage.getItem('appmor_refresh_token') || null,
+  sessionId: null,
+  username: localStorage.getItem('appmor_username') || null,
+  serverSeq: parseInt(localStorage.getItem('appmor_server_seq') || '0', 10),
+  lastSyncAt: localStorage.getItem('appmor_last_sync') || null,
+  syncing: false,
+};
+
+// ── Outbox local (operaciones pendientes) ────────────────────────────────────
+function getOutbox() {
+  try { return JSON.parse(localStorage.getItem('appmor_sync_outbox') || '[]'); }
+  catch { return []; }
+}
+function saveOutbox(ops) {
+  try { localStorage.setItem('appmor_sync_outbox', JSON.stringify(ops)); }
+  catch (e) { console.error('outbox save error', e); }
+}
+function enqueueOp(op) {
+  const outbox = getOutbox();
+  // Deduplicar por op_id
+  if (!outbox.find(o => o.op_id === op.op_id)) {
+    outbox.push({ ...op, enqueuedAt: Date.now() });
+    saveOutbox(outbox);
+  }
+  updateSyncUI();
+  // Notificar otras pestañas
+  try { syncBus.postMessage({ type: 'outbox_updated', count: outbox.length }); } catch {}
+}
+function removeFromOutbox(opIds) {
+  const outbox = getOutbox().filter(o => !opIds.includes(o.op_id));
+  saveOutbox(outbox);
+}
+
+// ── BroadcastChannel (coordinación multi-pestaña) ───────────────────────────
+let syncBus;
+try {
+  syncBus = new BroadcastChannel('appmor_sync_bus');
+  syncBus.onmessage = (e) => {
+    if (e.data.type === 'sync_complete') {
+      syncState.serverSeq = e.data.serverSeq;
+      syncState.lastSyncAt = e.data.lastSyncAt;
+      updateSyncUI();
+      renderAll();
+    }
+    if (e.data.type === 'outbox_updated') {
+      updateSyncUI();
+    }
+    if (e.data.type === 'logged_out') {
+      syncState.accessToken = null;
+      syncState.refreshToken = null;
+      syncState.username = null;
+      updateSyncUI();
+    }
+  };
+} catch {
+  syncBus = { postMessage: () => {}, close: () => {} };
+}
+
+// ── HTTP helper con renovación automática de token ───────────────────────────
+async function syncFetch(path, options = {}, retry = true) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (syncState.accessToken) {
+    headers['Authorization'] = 'Bearer ' + syncState.accessToken;
+  }
+  const resp = await fetch(SYNC_WORKER_URL + path, { ...options, headers });
+
+  if (resp.status === 401 && retry && syncState.refreshToken) {
+    // Intentar renovar el access token
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      return syncFetch(path, options, false); // reintentar una vez
+    }
+    // No se pudo renovar → logout
+    await syncClearSession();
+    return resp;
+  }
+  return resp;
+}
+
+async function refreshAccessToken() {
+  try {
+    const resp = await fetch(SYNC_WORKER_URL + '/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: syncState.refreshToken }),
+    });
+    if (!resp.ok) return false;
+    const data = await resp.json();
+    syncState.accessToken = data.accessToken;
+    syncState.refreshToken = data.refreshToken;
+    localStorage.setItem('appmor_refresh_token', data.refreshToken);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ── Login con Google Sign-In (GIS + nonce + Turnstile) ───────────────────────
+async function startGoogleSignIn() {
+  const errEl = document.getElementById('syncLoginError');
+  const btn = document.getElementById('googleSignInBtn');
+  errEl.style.display = 'none';
+
+  if (!syncTurnstileToken) {
+    errEl.textContent = 'Completá la verificación de seguridad.';
+    errEl.style.display = 'block';
+    return;
+  }
+  if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+    errEl.textContent = 'Google Sign-In todavía está cargando. Intentá nuevamente en un segundo.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader-2"></i> Preparando acceso seguro...';
+
+  try {
+    const nonceResp = await fetch(SYNC_WORKER_URL + '/auth/nonce', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const nonceData = await nonceResp.json();
+    if (!nonceResp.ok || !nonceData.nonce) {
+      errEl.textContent = nonceData.error || 'No se pudo iniciar la verificación de seguridad.';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      nonce: nonceData.nonce,
+      callback: handleGoogleCredentialResponse,
+      auto_select: false,
+      cancel_on_tap_outside: true,
+    });
+
+    const gsiBox = document.getElementById('googleGsiContainer');
+    window.google.accounts.id.prompt((notification) => {
+      if ((notification.isNotDisplayed() || notification.isSkippedMoment()) && gsiBox) {
+        gsiBox.style.display = 'flex';
+        gsiBox.innerHTML = '';
+        window.google.accounts.id.renderButton(gsiBox, {
+          theme: (localStorage.getItem('appTheme') || 'dark') === 'light' ? 'outline' : 'filled_black',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'rectangular',
+          width: 320,
+        });
+      }
+    });
+  } catch {
+    errEl.textContent = 'No se pudo conectar con el servidor de sincronización.';
+    errEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="ti ti-brand-google"></i> Continuar con Google';
+  }
+}
+
+async function handleGoogleCredentialResponse(response) {
+  // El ID token de Google solo vive en memoria durante este intercambio y nunca se guarda
+  const idToken = response && typeof response.credential === 'string' ? response.credential : '';
+  await syncLoginWithGoogle(idToken);
+}
+
+async function syncLoginWithGoogle(idToken) {
+  const errEl = document.getElementById('syncLoginError');
+  const btn = document.getElementById('googleSignInBtn');
+  errEl.style.display = 'none';
+
+  if (!idToken) {
+    errEl.textContent = 'No se recibió credencial válida de Google.';
+    errEl.style.display = 'block';
+    return;
+  }
+  if (!syncTurnstileToken) {
+    errEl.textContent = 'Completá la verificación de seguridad.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader-2"></i> Verificando cuenta...';
+  setSyncStatus('spin', 'Conectando...');
+
+  try {
+    if (new URLSearchParams(location.search).get('bootstrap') === '1') {
+      const bs = (window.prompt('Bootstrap Secret (uso único):') || '').trim();
+      if (!bs) {
+        errEl.textContent = 'Bootstrap cancelado.';
+        errEl.style.display = 'block';
+        setSyncStatus('err', 'Cancelado');
+        return;
+      }
+      const bResp = await fetch(SYNC_WORKER_URL + '/auth/bootstrap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Bootstrap-Secret': bs },
+        body: JSON.stringify({ idToken, turnstileToken: syncTurnstileToken }),
+      });
+      const bData = await bResp.json().catch(() => ({}));
+      if (!bResp.ok) {
+        errEl.textContent = bData.error || 'Error en bootstrap.';
+        errEl.style.display = 'block';
+        setSyncStatus('err', 'Error');
+        return;
+      }
+      if (typeof showToast === 'function') showToast('Cuenta propietaria inicializada. Iniciá sesión normalmente.');
+      history.replaceState(null, '', location.pathname);
+      setSyncStatus('idle', 'Listo — iniciá sesión');
+      return;
+    }
+
+    const resp = await fetch(SYNC_WORKER_URL + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        idToken,
+        deviceLabel: SYNC_DEVICE_LABEL,
+        turnstileToken: syncTurnstileToken,
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      errEl.textContent = data.error || 'Error de autenticación.';
+      errEl.style.display = 'block';
+      setSyncStatus('err', 'Error');
+      return;
+    }
+
+    syncState.accessToken = data.accessToken;
+    syncState.refreshToken = data.refreshToken;
+    syncState.sessionId = data.sessionId;
+    syncState.username = data.email || data.name || 'Cuenta propietaria';
+    localStorage.setItem('appmor_refresh_token', data.refreshToken);
+    localStorage.setItem('appmor_username', syncState.username);
+
+    const gsiBox = document.getElementById('googleGsiContainer');
+    if (gsiBox) { gsiBox.style.display = 'none'; gsiBox.innerHTML = ''; }
+
+    setSyncStatus('ok', 'Conectado');
+    showSyncSessionPanel();
+    if (getOutbox().length > 0) {
+      await reconcilePendingOutboxBeforePush();
+    }
+    await syncNow();
+  } catch (e) {
+    errEl.textContent = 'No se pudo conectar con el servidor de sincronización.';
+    errEl.style.display = 'block';
+    setSyncStatus('err', 'Sin conexión');
+  } finally {
+    resetSyncTurnstileWidget();
+    btn.disabled = false;
+    btn.innerHTML = '<i class="ti ti-brand-google"></i> Continuar con Google';
+  }
+}
+
+// ── Logout ───────────────────────────────────────────────────────────────────
+async function syncLogout() {
+  const ok = await showCustomConfirm('¿Cerrar sesión en este dispositivo? Los datos locales se conservan.');
+  if (!ok) return;
+  try {
+    await syncFetch('/auth/logout', { method: 'POST' });
+  } catch {}
+  await syncClearSession();
+  closeSyncModal();
+  showToast('Sesión cerrada');
+}
+
+async function syncClearSession() {
+  syncState.accessToken = null;
+  syncState.refreshToken = null;
+  syncState.username = null;
+  localStorage.removeItem('appmor_refresh_token');
+  localStorage.removeItem('appmor_username');
+  setSyncStatus('off', 'Sin conexión');
+  updateSyncUI();
+  try { syncBus.postMessage({ type: 'logged_out' }); } catch {}
+}
+
+// ── Backoff progresivo ───────────────────────────────────────────────────────
+let syncRetryCount = 0;
+let syncRetryTimer = null;
+
+function scheduleSyncBackoff() {
+  if (!syncState.accessToken && !syncState.refreshToken) return;
+  if (syncRetryTimer) clearTimeout(syncRetryTimer);
+  const delayMs = Math.min(120000, 5000 * Math.pow(2, syncRetryCount));
+  syncRetryCount = Math.min(syncRetryCount + 1, 5);
+  syncRetryTimer = setTimeout(() => {
+    syncRetryTimer = null;
+    if (navigator.onLine && (syncState.accessToken || syncState.refreshToken)) {
+      syncNow();
+    }
+  }, delayMs);
+}
+
+function resetSyncBackoff() {
+  syncRetryCount = 0;
+  if (syncRetryTimer) {
+    clearTimeout(syncRetryTimer);
+    syncRetryTimer = null;
+  }
+}
+
+// ── Pull: descargar estado del servidor ──────────────────────────────────────
+async function syncPull() {
+  if (!syncState.accessToken && syncState.refreshToken) {
+    const ok = await refreshAccessToken();
+    if (!ok) return false;
+  }
+  if (!syncState.accessToken) return false;
+  setSyncStatus('spin', 'Sincronizando...');
+  try {
+    const resp = await syncFetch('/sync/state?since_seq=' + syncState.serverSeq);
+    if (!resp.ok) { setSyncStatus('err', 'Error sync'); return false; }
+    const data = await resp.json();
+    syncState.lastPullData = data;
+    if (data.oldestRetainedOpAt) {
+      syncState.oldestRetainedOpAt = data.oldestRetainedOpAt;
+    }
+    applyServerState(data);
+    syncState.serverSeq = data.serverSeq;
+    syncState.lastSyncAt = new Date().toISOString();
+    localStorage.setItem('appmor_server_seq', String(data.serverSeq));
+    localStorage.setItem('appmor_last_sync', syncState.lastSyncAt);
+    setSyncStatus(getOutbox().length > 0 ? 'pend' : 'ok', getOutbox().length > 0 ? 'Pendiente' : 'Sincronizado');
+    updateSyncUI();
+    renderAll();
+    try { syncBus.postMessage({ type: 'sync_complete', serverSeq: data.serverSeq, lastSyncAt: syncState.lastSyncAt }); } catch {}
+    return true;
+  } catch (e) {
+    setSyncStatus('err', 'Sin conexión');
+    return false;
+  }
+}
+
+// ── Push: enviar outbox al servidor (no elimina sin confirmación explícita) ───
+async function syncPush() {
+  const outbox = getOutbox();
+  const sendable = outbox.filter(o => !o.recoveryRequired);
+  if (!sendable.length) return getRecoveryOps().length === 0;
+  if (!syncState.accessToken) return false;
+
+  setSyncStatus('spin', 'Enviando...');
+  try {
+    const resp = await syncFetch('/sync/push', {
+      method: 'POST',
+      body: JSON.stringify({ operations: sendable }),
+    });
+    if (!resp.ok) { setSyncStatus('pend', 'Pendiente'); return false; }
+    const data = await resp.json();
+    const resultsList = data.results || [];
+    const sentMap = new Map(sendable.map(o => [o.op_id, o]));
+    const confirmedIds = [];
+    const archivedHits = new Map();
+
+    for (const r of resultsList) {
+      if (r.status === 'ok' || r.status === 'duplicate') {
+        confirmedIds.push(r.op_id);
+        if (r.revs) {
+          reconcileAckedRevs(sentMap.get(r.op_id), r.revs);
+        }
+      } else if (r.status === 'error' && r.code === 'SHIFT_ARCHIVED') {
+        archivedHits.set(r.op_id, r.archivedShiftId || null);
+      }
+    }
+
+    if (archivedHits.size > 0) {
+      // Nunca eliminar operaciones de turnos archivados: marcarlas pendientes de recuperación
+      const currentOutbox = getOutbox().map(op => {
+        if (!archivedHits.has(op.op_id)) return op;
+        return {
+          ...op,
+          recoveryRequired: true,
+          recoveryReason: 'SHIFT_ARCHIVED',
+          archivedShiftId: archivedHits.get(op.op_id),
+        };
+      });
+      saveOutbox(currentOutbox);
+      showToast(`${archivedHits.size} operación(es) de turno archivado requieren recuperación manual`);
+    }
+
+    if (confirmedIds.length > 0) {
+      removeFromOutbox(confirmedIds);
+    }
+
+    // Reconciliar conflictos reportados por el servidor (nunca perder info silenciosamente)
+    const allConflicts = resultsList.flatMap(r => r.conflicts || []);
+    if (allConflicts.length > 0) {
+      reconcileServerConflicts(allConflicts);
+      showToast(`Se reconciliaron ${allConflicts.length} conflicto(s) con el servidor`);
+    }
+
+    setSyncStatus(getOutbox().length > 0 ? 'pend' : 'ok', getOutbox().length > 0 ? 'Pendiente' : 'Sincronizado');
+    updateSyncUI();
+    return getOutbox().length === 0;
+  } catch {
+    setSyncStatus('pend', 'Sin conexión');
+    return false;
+  }
+}
+
+function getRecoveryOps() {
+  return getOutbox().filter(o => o.recoveryRequired === true);
+}
+
+function exportArchivedRecoveryOps() {
+  const ops = getRecoveryOps();
+  if (!ops.length) {
+    showToast('No hay operaciones pendientes de recuperación');
+    return null;
+  }
+  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), operations: ops }, null, 2);
+  try {
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `appmor_recuperacion_${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (_) {}
+  showToast(`Exportadas ${ops.length} operación(es)`);
+  return payload;
+}
+
+async function reconcilePendingOutboxBeforePush() {
+  const outbox = getOutbox();
+  if (!outbox.length || !syncState.accessToken) return;
+  let remote = null;
+  try {
+    const resp = await syncFetch('/sync/state?since_seq=0');
+    if (!resp.ok) return;
+    remote = await resp.json();
+    syncState.lastPullData = remote;
+    if (remote.oldestRetainedOpAt) {
+      syncState.oldestRetainedOpAt = remote.oldestRetainedOpAt;
+    }
+    applyServerState(remote);
+    if (typeof remote.serverSeq === 'number') {
+      syncState.serverSeq = remote.serverSeq;
+      localStorage.setItem('appmor_server_seq', String(remote.serverSeq));
+    }
+  } catch {
+    return;
+  }
+  const retainedCutoffMs = remote.oldestRetainedOpAt ? Date.parse(remote.oldestRetainedOpAt) : 0;
+  const remoteEventIds = new Set((remote.activeShift?.events || []).map(ev => ev.id));
+  const remoteIncIds = new Set((remote.activeShift?.incidents || []).map(inc => inc.id));
+  const remoteHistIds = new Set((remote.historial || []).map(h => h.id));
+
+  let changed = false;
+  let staleCount = 0;
+  const reconciled = [];
+
+  for (const op of getOutbox()) {
+    if (op.recoveryRequired) {
+      reconciled.push(op);
+      continue;
+    }
+    // Si una operación de inserción ya existe en el estado remoto, evitar reenvío redundante
+    if (op.type === 'ADD_SHIFT_EVENT' && op.data?.id && remoteEventIds.has(op.data.id)) {
+      changed = true;
+      continue;
+    }
+    if (op.type === 'ADD_INCIDENT' && op.data?.id && remoteIncIds.has(op.data.id)) {
+      changed = true;
+      continue;
+    }
+    if (op.type === 'ADD_HISTORIAL' && op.data?.id && remoteHistIds.has(op.data.id)) {
+      changed = true;
+      continue;
+    }
+
+    // Si es más antigua que la ventana garantizada de processed_ops, no re-ejecutar a ciegas ni descartar
+    if (retainedCutoffMs && op.enqueuedAt && op.enqueuedAt < retainedCutoffMs) {
+      staleCount++;
+      changed = true;
+      reconciled.push({
+        ...op,
+        recoveryRequired: true,
+        recoveryReason: 'SESSION_EXPIRED_STALE',
+      });
+      continue;
+    }
+    reconciled.push(op);
+  }
+
+  if (changed) {
+    saveOutbox(reconciled);
+    updateSyncUI();
+  }
+  if (staleCount > 0) {
+    showToast(`${staleCount} operación(es) antiguas requieren revisión manual tras expirar la sesión`);
+  }
+}
+
+async function reassignArchivedOpsToCurrentShift() {
+  const recOps = getRecoveryOps();
+  if (!recOps.length) {
+    showToast('No hay operaciones pendientes de recuperación');
+    return;
+  }
+  const ok = await showCustomConfirm(
+    `¿Reasignar ${recOps.length} operación(es) pendientes al turno actual? Esta acción requiere tu confirmación explícita.`
+  );
+  if (!ok) return;
+
+  if (syncState.accessToken && navigator.onLine) {
+    await syncPull();
+  }
+
+  const targetShiftId = getOrCreateActiveShiftId();
+  let s = getState();
+
+  // Verificar conflictos en PATCH_SHIFT (nunca sobrescribir observaciones del nuevo turno)
+  const patchShiftOps = recOps.filter(o => o.type === 'PATCH_SHIFT' && o.data && o.data.obs);
+  let mergeObsApproved = false;
+  if (patchShiftOps.length > 0 && s.obs && s.obs.trim() !== '') {
+    const incomingObs = patchShiftOps.map(o => o.data.obs).filter(Boolean).join('\n');
+    if (incomingObs && incomingObs !== s.obs) {
+      mergeObsApproved = await showCustomConfirm(
+        `El turno actual ya tiene observaciones ("${s.obs.slice(0, 60)}"). ¿Combinar conservando ambas sin sobrescribir las actuales?`
+      );
+      if (!mergeObsApproved) {
+        showToast('Reasignación cancelada: no se modificaron las observaciones actuales');
+        return;
+      }
+    }
+  }
+
+  const ensureOp = {
+    op_id: 'shift-ensure-' + targetShiftId,
+    type: 'UPSERT_SHIFT',
+    data: { id: targetShiftId, fecha: (s && s.fecha) || new Date().toLocaleDateString('es-AR'), obs: (s && s.obs) || '', is_active: true },
+  };
+
+  const updated = [];
+  let hasEnsure = false;
+  for (const op of getOutbox()) {
+    if (op.op_id === ensureOp.op_id) hasEnsure = true;
+    if (!op.recoveryRequired) {
+      updated.push(op);
+      continue;
+    }
+    const nextData = { ...(op.data || {}) };
+    if (op.type === 'PATCH_SHIFT') {
+      nextData.id = targetShiftId;
+      delete nextData.fecha; // Nunca pisar la fecha del turno nuevo
+      nextData.fromArchivedRecovery = true;
+      nextData.mergeObsConfirmed = true;
+      if (nextData.obs !== undefined) {
+        const currentObs = (s.obs || '').trim();
+        if (currentObs && currentObs !== nextData.obs) {
+          nextData.obs = `${currentObs}\n[Recuperado]: ${nextData.obs}`;
+        }
+        s.obs = nextData.obs;
+        setState(s);
+      }
+      nextData.baseRevs = { obs_rev: s.obs_rev ?? 1 };
+    } else if (op.type === 'UPSERT_SHIFT') {
+      nextData.id = targetShiftId;
+    } else if (Object.prototype.hasOwnProperty.call(nextData, 'shift_id')) {
+      nextData.shift_id = targetShiftId;
+    }
+    updated.push({
+      op_id: 'rec-' + crypto.randomUUID(),
+      type: op.type,
+      data: nextData,
+      enqueuedAt: Date.now(),
+    });
+  }
+  if (!hasEnsure) updated.unshift(ensureOp);
+  saveOutbox(updated);
+  updateSyncUI();
+  showToast('Operaciones reasignadas al turno actual');
+  if (syncState.accessToken && navigator.onLine) {
+    await syncNow();
+  }
+}
+
+function reconcileAckedRevs(op, revs) {
+  if (!op || !op.data || !revs) return;
+  if (op.type === 'PATCH_EMPLOYEE') {
+    const emps = getEmpleados();
+    const emp = emps.find(e => e.id === op.data.id);
+    if (emp) {
+      Object.assign(emp, revs);
+      safeSetJSON('empleados', emps);
+    }
+  } else if (op.type === 'PATCH_SHIFT') {
+    const s = getState();
+    Object.assign(s, revs);
+    setState(s);
+  } else if (op.type === 'UPSERT_SHIFT_EMPLOYEE') {
+    const s = getState();
+    const se = (s.empleadosEnTurno || []).find(e => (e.seId || e.id) === op.data.id);
+    if (se) {
+      Object.assign(se, revs);
+      setState(s);
+    }
+  } else if (op.type === 'PATCH_CONFIG' || op.type === 'UPSERT_CONFIG') {
+    const cfg = safeGetJSON('turnoConfig', {});
+    Object.assign(cfg, revs);
+    safeSetJSON('turnoConfig', cfg);
+  }
+}
+
+function reconcileServerConflicts(conflicts) {
+  let empsChanged = false;
+  const emps = getEmpleados();
+  let stateChanged = false;
+  const s = getState();
+  const cfg = safeGetJSON('turnoConfig', {});
+  let cfgChanged = false;
+
+  for (const c of conflicts) {
+    if (c.entity === 'employee') {
+      const emp = emps.find(e => e.id === c.id);
+      if (emp) {
+        emp[c.field] = c.serverValue;
+        emp[c.field + '_rev'] = c.serverRev;
+        empsChanged = true;
+      }
+    } else if (c.entity === 'shift') {
+      s[c.field] = c.serverValue;
+      s[c.field + '_rev'] = c.serverRev;
+      stateChanged = true;
+    } else if (c.entity === 'shift_employee') {
+      const se = (s.empleadosEnTurno || []).find(e => (e.seId || e.id) === c.id);
+      if (se) {
+        if (c.field === 'eval_score') se.eval = c.serverValue;
+        if (c.field === 'eval_comentario') se.evalComentario = c.serverValue;
+        se[c.field + '_rev'] = c.serverRev;
+        stateChanged = true;
+      }
+    } else if (c.entity === 'config') {
+      if (c.field === 'local_name') cfg.local = c.serverValue;
+      if (c.field === 'encargada') cfg.encargada = c.serverValue;
+      cfgChanged = true;
+    }
+  }
+  if (empsChanged) safeSetJSON('empleados', emps);
+  if (stateChanged) setState(s);
+  if (cfgChanged) safeSetJSON('turnoConfig', cfg);
+}
+
+// ── syncNow: push + pull con lock anti-concurrencia y backoff ────────────────
+async function syncNow() {
+  if (syncState.syncing) return;
+  if (!syncState.accessToken && syncState.refreshToken) {
+    const ok = await refreshAccessToken();
+    if (!ok) { setSyncStatus('err', 'Sesión expirada'); return; }
+  }
+  if (!syncState.accessToken) return;
+
+  syncState.syncing = true;
+  try {
+    const pushOk = await syncPush();
+    const pullOk = await syncPull();
+    if (pushOk && pullOk) {
+      resetSyncBackoff();
+    } else {
+      scheduleSyncBackoff();
+    }
+  } catch {
+    scheduleSyncBackoff();
+  } finally {
+    syncState.syncing = false;
+  }
+}
+
+// ── Aplicar estado del servidor a localStorage (incremental y granular) ──────
+function applyServerState(data) {
+  const tombstones = Array.isArray(data.tombstones) ? data.tombstones : [];
+  const tombByType = (type) => new Set(tombstones.filter(t => t.entity_type === type).map(t => t.entity_id));
+
+  // 1. Empleados (merge incremental + revisiones + tombstones)
+  const empTombs = tombByType('employees');
+  if ((Array.isArray(data.employees) && data.employees.length > 0) || empTombs.size > 0) {
+    const local = safeGetJSON('empleados', []);
+    const merged = local.filter(e => !empTombs.has(e.id));
+    for (const se of (data.employees || [])) {
+      if (se.deleted || empTombs.has(se.id)) {
+        const rmIdx = merged.findIndex(e => e.id === se.id);
+        if (rmIdx >= 0) merged.splice(rmIdx, 1);
+        continue;
+      }
+      const idx = merged.findIndex(e => e.id === se.id);
+      const nextObj = {
+        id: se.id, nombre: se.nombre, rol: se.rol, color: se.color,
+        nombre_rev: se.nombre_rev ?? 1, rol_rev: se.rol_rev ?? 1, color_rev: se.color_rev ?? 1,
+      };
+      if (idx >= 0) merged[idx] = { ...merged[idx], ...nextObj };
+      else merged.push(nextObj);
+    }
+    safeSetJSON('empleados', merged);
+  }
+
+  // 2. Turno activo (incremental sin sobrescribir cambios independientes)
+  if (data.activeShift) {
+    const sh = data.activeShift;
+    const local = getState();
+    const localShiftId = localStorage.getItem('appmor_active_shift_id');
+    const localSeq = parseInt(localStorage.getItem('appmor_local_shift_seq') || '0', 10);
+    const isNewShift = localShiftId && localShiftId !== sh.id;
+
+    localStorage.setItem('appmor_active_shift_id', sh.id);
+
+    if (isNewShift || !localSeq) {
+      // Turno distinto (ej. tras restauración o primer pull): reconstruir completo
+      const empleadosEnTurno = (sh.employees || [])
+        .filter(se => !se.deleted)
+        .map(se => ({
+          seId: se.id,
+          id: se.employee_id || se.id,
+          nombre: se.nombre,
+          rol: se.rol,
+          colorIdx: se.color_idx,
+          eval: se.eval_score || null,
+          evalComentario: se.eval_comentario || '',
+          eval_score_rev: se.eval_score_rev ?? 0,
+          eval_comentario_rev: se.eval_comentario_rev ?? 0,
+          eventos: (sh.events || [])
+            .filter(ev => !ev.deleted && ev.shift_employee_id === se.id)
+            .map(ev => ({ id: ev.id, tipo: ev.tipo, desc: ev.desc, hora: ev.hora })),
+        }));
+      setState({
+        fecha: sh.fecha,
+        obs: sh.obs || '',
+        fecha_rev: sh.fecha_rev ?? 1,
+        obs_rev: sh.obs_rev ?? 1,
+        empleadosEnTurno,
+        incidencias: (sh.incidents || [])
+          .filter(inc => !inc.deleted)
+          .map(inc => ({ id: inc.id, titulo: inc.titulo, desc: inc.desc, empId: inc.emp_id, hora: inc.hora })),
+      });
+    } else {
+      // Merge incremental sobre el turno activo actual
+      const seTombs = tombByType('shift_employees');
+      const evTombs = tombByType('shift_events');
+      const incTombs = tombByType('incidents');
+
+      if ((sh.server_seq ?? 0) > localSeq) {
+        if ((sh.fecha_rev ?? 1) >= (local.fecha_rev ?? 1)) {
+          local.fecha = sh.fecha;
+          local.fecha_rev = sh.fecha_rev ?? 1;
+        }
+        if ((sh.obs_rev ?? 1) >= (local.obs_rev ?? 1)) {
+          local.obs = sh.obs || '';
+          local.obs_rev = sh.obs_rev ?? 1;
+        }
+      }
+
+      local.empleadosEnTurno = (local.empleadosEnTurno || []).filter(e => !seTombs.has(e.seId || e.id));
+      for (const se of (sh.employees || [])) {
+        if (se.deleted || seTombs.has(se.id)) {
+          local.empleadosEnTurno = local.empleadosEnTurno.filter(e => (e.seId || e.id) !== se.id);
+          continue;
+        }
+        let target = local.empleadosEnTurno.find(e => (e.seId && e.seId === se.id) || (!e.seId && e.id === se.employee_id));
+        if (!target) {
+          target = {
+            seId: se.id, id: se.employee_id || se.id, nombre: se.nombre, rol: se.rol,
+            colorIdx: se.color_idx, eval: se.eval_score || null, evalComentario: se.eval_comentario || '',
+            eval_score_rev: se.eval_score_rev ?? 0, eval_comentario_rev: se.eval_comentario_rev ?? 0,
+            eventos: [],
+          };
+          local.empleadosEnTurno.push(target);
+        } else {
+          target.seId = se.id;
+          target.nombre = se.nombre;
+          target.rol = se.rol;
+          target.colorIdx = se.color_idx;
+          if ((se.eval_score_rev ?? 0) >= (target.eval_score_rev ?? 0)) {
+            target.eval = se.eval_score || null;
+            target.eval_score_rev = se.eval_score_rev ?? 0;
+          }
+          if ((se.eval_comentario_rev ?? 0) >= (target.eval_comentario_rev ?? 0)) {
+            target.evalComentario = se.eval_comentario || '';
+            target.eval_comentario_rev = se.eval_comentario_rev ?? 0;
+          }
+        }
+      }
+
+      // Eventos incrementales
+      for (const emp of local.empleadosEnTurno) {
+        emp.eventos = (emp.eventos || []).filter(ev => !ev.id || !evTombs.has(ev.id));
+      }
+      for (const ev of (sh.events || [])) {
+        const owner = local.empleadosEnTurno.find(e => e.seId === ev.shift_employee_id);
+        if (!owner) continue;
+        if (ev.deleted || evTombs.has(ev.id)) {
+          owner.eventos = (owner.eventos || []).filter(x => x.id !== ev.id);
+          continue;
+        }
+        if (!(owner.eventos || []).some(x => x.id === ev.id)) {
+          owner.eventos.push({ id: ev.id, tipo: ev.tipo, desc: ev.desc, hora: ev.hora });
+        }
+      }
+
+      // Incidencias incrementales
+      local.incidencias = (local.incidencias || []).filter(inc => !inc.id || !incTombs.has(inc.id));
+      for (const inc of (sh.incidents || [])) {
+        if (inc.deleted || incTombs.has(inc.id)) {
+          local.incidencias = local.incidencias.filter(x => x.id !== inc.id);
+          continue;
+        }
+        if (!local.incidencias.some(x => x.id === inc.id)) {
+          local.incidencias.push({ id: inc.id, titulo: inc.titulo, desc: inc.desc, empId: inc.emp_id, hora: inc.hora });
+        }
+      }
+
+      setState(local);
+    }
+
+    if (typeof data.serverSeq === 'number') {
+      localStorage.setItem('appmor_local_shift_seq', String(data.serverSeq));
+    }
+  }
+
+  // 3. Historial incremental + tombstones
+  const histTombs = tombByType('historial');
+  if ((Array.isArray(data.historial) && data.historial.length > 0) || histTombs.size > 0) {
+    let local = safeGetJSON('historial', []).filter(h => !h.id || !histTombs.has(h.id));
+    for (const h of (data.historial || [])) {
+      if (h.deleted || histTombs.has(h.id)) {
+        local = local.filter(x => x.id !== h.id);
+        continue;
+      }
+      if (!local.some(x => (h.id && x.id === h.id) || String(x.ts) === String(h.ts))) {
+        local.unshift(h);
+      }
+    }
+    safeSetJSON('historial', local.slice(0, 100));
+  }
+
+  // 4. Config incremental con revisiones
+  if (data.config) {
+    const cfg = safeGetJSON('turnoConfig', {});
+    if ((data.config.local_rev ?? 1) >= (cfg.local_rev ?? 1)) {
+      cfg.local = data.config.local || cfg.local;
+      cfg.local_rev = data.config.local_rev ?? 1;
+    }
+    if ((data.config.encargada_rev ?? 1) >= (cfg.encargada_rev ?? 1)) {
+      cfg.encargada = data.config.encargada || cfg.encargada;
+      cfg.encargada_rev = data.config.encargada_rev ?? 1;
+    }
+    safeSetJSON('turnoConfig', cfg);
+  }
+}
+
+// ── Migración de datos locales a la nube ────────────────────────────────────
+async function migrateLocalDataToCloud() {
+  if (!syncState.accessToken) {
+    showToast('Iniciá sesión primero');
+    openSyncModal();
+    return;
+  }
+  const ok = await showCustomConfirm('¿Migrar todos los datos locales a la nube? Los datos existentes en el servidor se conservarán.');
+  if (!ok) return;
+
+  setSyncStatus('spin', 'Migrando...');
+  showToast('Iniciando migración...');
+
+  const payload = {
+    dryRun: false,
+    data: {
+      empleados: safeGetJSON('empleados', []),
+      turnoConfig: safeGetJSON('turnoConfig', {}),
+      turnoState: getState(),
+      historial: safeGetJSON('historial', []),
+    },
+  };
+
+  try {
+    const dryResp = await syncFetch('/sync/migrate', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, dryRun: true }),
+    });
+    const dryData = await dryResp.json();
+    if (!dryResp.ok) { showToast('Error en simulación: ' + (dryData.error || '')); setSyncStatus('err', 'Error'); return; }
+
+    const confirm2 = await showCustomConfirm(
+      `Simulación OK: ${dryData.operationsCount} operaciones. ¿Ejecutar migración real?`
+    );
+    if (!confirm2) { setSyncStatus('ok', 'Conectado'); return; }
+
+    const resp = await syncFetch('/sync/migrate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    if (!resp.ok) { showToast('Error en migración: ' + (data.error || '')); setSyncStatus('err', 'Error'); return; }
+
+    const ok2 = data.results?.filter(r => r.status === 'ok').length || 0;
+    showToast(`Migración completada: ${ok2} registros subidos`);
+    setSyncStatus('ok', 'Sincronizado');
+    await syncPull();
+  } catch (e) {
+    showToast('Error de red durante migración');
+    setSyncStatus('err', 'Sin conexión');
+  }
+}
+
+// ── Hooks granulares de mutación → Outbox ────────────────────────────────────
+function hasCloudSyncEnabled() {
+  return !!(syncState.accessToken || syncState.refreshToken);
+}
+
+function getOrCreateActiveShiftId() {
+  let id = localStorage.getItem('appmor_active_shift_id');
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem('appmor_active_shift_id', id);
+  }
+  return id;
+}
+
+function enqueueSyncEmployee(emp, deleted = false) {
+  if (!hasCloudSyncEnabled() || !emp) return;
+  enqueueOp({
+    op_id: 'emp-' + emp.id + '-' + crypto.randomUUID(),
+    type: 'UPSERT_EMPLOYEE',
+    data: { id: emp.id, nombre: emp.nombre, rol: emp.rol || '', color: String(emp.color ?? ''), deleted: !!deleted },
+  });
+}
+
+function enqueueSyncEmployeePatch(emp, changedFields, isNew = false) {
+  if (!hasCloudSyncEnabled() || !emp) return;
+  enqueueOp({
+    op_id: 'emp-patch-' + emp.id + '-' + crypto.randomUUID(),
+    type: 'PATCH_EMPLOYEE',
+    data: {
+      id: emp.id,
+      fields: changedFields,
+      baseRevs: {
+        nombre_rev: emp.nombre_rev ?? 1,
+        rol_rev: emp.rol_rev ?? 1,
+        color_rev: emp.color_rev ?? 1,
+      },
+      createIfMissing: isNew ? { nombre: emp.nombre, rol: emp.rol || '', color: String(emp.color ?? '') } : undefined,
+    },
+  });
+}
+
+function enqueueSyncConfig(changedKey = null) {
+  if (!hasCloudSyncEnabled()) return;
+  const cfg = safeGetJSON('turnoConfig', {});
+  const data = {
+    baseRevs: {
+      local_rev: cfg.local_rev ?? 1,
+      encargada_rev: cfg.encargada_rev ?? 1,
+    },
+  };
+  if (!changedKey || changedKey === 'local') data.local_name = cfg.local || '';
+  if (!changedKey || changedKey === 'encargada') data.encargada = cfg.encargada || '';
+  enqueueOp({
+    op_id: 'cfg-' + crypto.randomUUID(),
+    type: 'PATCH_CONFIG',
+    data,
+  });
+}
+
+function enqueueSyncShiftEnsure(s) {
+  if (!hasCloudSyncEnabled()) return;
+  const shiftId = getOrCreateActiveShiftId();
+  enqueueOp({
+    op_id: 'shift-ensure-' + shiftId,
+    type: 'UPSERT_SHIFT',
+    data: { id: shiftId, fecha: (s && s.fecha) || new Date().toLocaleDateString('es-AR'), obs: (s && s.obs) || '', is_active: true },
+  });
+}
+
+function enqueueSyncShiftObs(s) {
+  if (!hasCloudSyncEnabled()) return;
+  const shiftId = getOrCreateActiveShiftId();
+  enqueueOp({
+    op_id: 'shift-obs-' + crypto.randomUUID(),
+    type: 'PATCH_SHIFT',
+    data: {
+      id: shiftId,
+      fecha: s.fecha,
+      obs: s.obs || '',
+      baseRevs: { fecha_rev: s.fecha_rev ?? 1, obs_rev: s.obs_rev ?? 1 },
+    },
+  });
+}
+
+function enqueueSyncShiftEmployee(emp, deleted = false, opts = {}) {
+  if (!hasCloudSyncEnabled() || !emp) return;
+  const shiftId = getOrCreateActiveShiftId();
+  const seId = emp.seId || emp.id;
+  const data = {
+    id: seId,
+    shift_id: shiftId,
+    employee_id: emp.id,
+    nombre: emp.nombre,
+    rol: emp.rol || '',
+    color_idx: emp.colorIdx ?? 0,
+    deleted: !!deleted,
+    baseRevs: {
+      eval_score_rev: emp.eval_score_rev ?? 0,
+      eval_comentario_rev: emp.eval_comentario_rev ?? 0,
+    },
+  };
+  if (!deleted) {
+    if (!opts.onlyComentario) data.eval_score = emp.eval ?? null;
+    if (!opts.onlyScore) data.eval_comentario = emp.evalComentario || '';
+  }
+  enqueueOp({
+    op_id: 'se-' + seId + '-' + crypto.randomUUID(),
+    type: 'UPSERT_SHIFT_EMPLOYEE',
+    data,
+  });
+}
+
+function enqueueSyncShiftEvent(shiftEmployeeId, ev, deleted = false) {
+  if (!hasCloudSyncEnabled() || !ev) return;
+  const shiftId = getOrCreateActiveShiftId();
+  if (deleted) {
+    enqueueOp({
+      op_id: 'ev-del-' + ev.id,
+      type: 'DELETE_SHIFT_EVENT',
+      data: { id: ev.id, shift_id: shiftId },
+    });
+    return;
+  }
+  enqueueOp({
+    op_id: 'ev-add-' + ev.id,
+    type: 'ADD_SHIFT_EVENT',
+    data: { id: ev.id, shift_id: shiftId, shift_employee_id: shiftEmployeeId, tipo: ev.tipo, desc: ev.desc, hora: ev.hora },
+  });
+}
+
+function enqueueSyncIncident(inc, deleted = false) {
+  if (!hasCloudSyncEnabled() || !inc) return;
+  const shiftId = getOrCreateActiveShiftId();
+  if (deleted) {
+    enqueueOp({
+      op_id: 'inc-del-' + inc.id,
+      type: 'DELETE_INCIDENT',
+      data: { id: inc.id, shift_id: shiftId },
+    });
+    return;
+  }
+  enqueueOp({
+    op_id: 'inc-add-' + inc.id,
+    type: 'ADD_INCIDENT',
+    data: { id: inc.id, shift_id: shiftId, titulo: inc.titulo, desc: inc.desc, emp_id: inc.empId || null, hora: inc.hora },
+  });
+}
+
+function enqueueSyncHistorial(entry) {
+  if (!hasCloudSyncEnabled() || !entry) return;
+  const hid = entry.id || crypto.randomUUID();
+  enqueueOp({
+    op_id: 'hist-add-' + hid,
+    type: 'ADD_HISTORIAL',
+    data: {
+      id: hid,
+      fecha: entry.fecha, texto: entry.texto,
+      empleados: entry.empleados || [], incidencias: entry.incidencias || [],
+      ts: entry.ts,
+    },
+  });
+}
+
+function enqueueSyncHistorialDelete(id) {
+  if (!hasCloudSyncEnabled() || !id) return;
+  enqueueOp({
+    op_id: 'hist-del-' + id,
+    type: 'DELETE_HISTORIAL',
+    data: { id },
+  });
+}
+
+// ── Respaldos en la nube (acceso desde Más) ─────────────────────────────────
+function toggleSyncBackupsPanel() {
+  const panel = document.getElementById('syncBackupsPanel');
+  if (!panel) return;
+  const isHidden = panel.style.display === 'none';
+  panel.style.display = isHidden ? 'block' : 'none';
+  if (isHidden) loadSyncBackups();
+}
+
+async function loadSyncBackups() {
+  const list = document.getElementById('syncBackupsList');
+  if (!list) return;
+  if (!syncState.accessToken) {
+    list.innerHTML = 'Iniciá sesión para ver los respaldos en la nube.';
+    return;
+  }
+  list.innerHTML = 'Cargando respaldos...';
+  try {
+    const resp = await syncFetch('/sync/backups');
+    if (!resp.ok) { list.innerHTML = 'No se pudieron cargar los respaldos.'; return; }
+    const data = await resp.json();
+    if (!data.backups?.length) {
+      list.innerHTML = 'No hay respaldos disponibles todavía.';
+      return;
+    }
+    list.innerHTML = data.backups.map(b => `
+      <div class="session-item">
+        <div class="session-info">
+          <div class="session-label">${escapeHtml(b.label || 'Respaldo')}</div>
+          <div class="session-meta">${new Date(b.created_at).toLocaleString('es-AR')} · ${Math.max(1, Math.round((b.size_bytes || 0) / 1024))} KB</div>
+        </div>
+        <button class="session-revoke" onclick="restoreSyncBackup('${escapeHtml(b.id)}')" title="Restaurar en D1">Restaurar</button>
+      </div>
+    `).join('');
+  } catch {
+    list.innerHTML = 'Sin conexión.';
+  }
+}
+
+async function restoreSyncBackup(backupId) {
+  const ok = await showCustomConfirm('¿Restaurar este respaldo en la nube? Se guardará una copia del turno actual antes de restaurar.');
+  if (!ok) return;
+  try {
+    setSyncStatus('spin', 'Restaurando...');
+    const resp = await syncFetch('/sync/backups/restore', {
+      method: 'POST',
+      body: JSON.stringify({ backupId }),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      showToast('Error al restaurar: ' + (data.error || ''));
+      setSyncStatus('err', 'Error');
+      return;
+    }
+    localStorage.removeItem('appmor_local_shift_seq');
+    localStorage.setItem('appmor_active_shift_id', data.restoredShiftId);
+    syncState.serverSeq = 0;
+    localStorage.setItem('appmor_server_seq', '0');
+    await syncPull();
+    loadSyncBackups();
+    showToast('Respaldo restaurado correctamente');
+  } catch {
+    showToast('Error de red al restaurar');
+    setSyncStatus('err', 'Sin conexión');
+  }
+}
+
+// ── Gestionar sesiones activas ───────────────────────────────────────────────
+async function loadSyncSessions() {
+  const container = document.getElementById('syncSessionsList');
+  if (!container) return;
+  try {
+    const resp = await syncFetch('/auth/sessions');
+    if (!resp.ok) { container.innerHTML = '<div style="color:#ef4444;font-size:13px;padding:10px;">Error cargando sesiones</div>'; return; }
+    const data = await resp.json();
+    if (!data.sessions?.length) {
+      container.innerHTML = '<div style="color:var(--text-secondary);font-size:13px;padding:10px;">No hay sesiones activas</div>';
+      return;
+    }
+    container.innerHTML = data.sessions.map(sess => {
+      const isCurrent = sess.id === data.currentSessionId;
+      const isRevoked = !!sess.revoked;
+      const lastUsed = sess.last_used_at ? new Date(sess.last_used_at).toLocaleDateString('es-AR') : '—';
+      return `<div class="session-item${isRevoked ? '" style="opacity:0.4"' : '"'}>
+        <div class="session-info">
+          <div class="session-label">${escapeHtml(sess.device_label)}</div>
+          <div class="session-meta">Último uso: ${lastUsed}${isRevoked ? ' · Revocada' : ''}</div>
+        </div>
+        ${isCurrent ? '<span class="session-current">Este dispositivo</span>' : ''}
+        ${!isCurrent && !isRevoked ? `<button class="session-revoke" onclick="revokeSession('${sess.id}')"><i class="ti ti-x"></i></button>` : ''}
+      </div>`;
+    }).join('');
+  } catch {
+    container.innerHTML = '<div style="color:var(--text-secondary);font-size:13px;padding:10px;">Sin conexión</div>';
+  }
+}
+
+async function revokeSession(sessionId) {
+  const ok = await showCustomConfirm('¿Revocar esta sesión? El dispositivo perderá acceso inmediatamente.');
+  if (!ok) return;
+  try {
+    const resp = await syncFetch('/auth/sessions/' + sessionId, { method: 'DELETE' });
+    if (resp.ok) { showToast('Sesión revocada'); loadSyncSessions(); }
+    else showToast('Error al revocar sesión');
+  } catch { showToast('Error de red'); }
+}
+
+// ── UI helpers ───────────────────────────────────────────────────────────────
+function setSyncStatus(state, label) {
+  const btn = document.getElementById('syncStatusBtn');
+  const lbl = document.getElementById('syncStatusLabel');
+  const sb = document.getElementById('sidebarSync');
+  const sbl = document.getElementById('sidebarSyncLabel');
+  const card = document.getElementById('syncCardStatus');
+  if (btn) { btn.className = 'sync-' + state; }
+  if (lbl) lbl.textContent = label;
+  if (sb) sb.className = 'sidebar-sync ' + (state === 'ok' ? 'ok' : state === 'pend' ? 'pend' : state === 'err' ? 'err' : '');
+  if (sbl) sbl.textContent = label;
+  if (card) card.textContent = label;
+}
+
+function updateSyncUI() {
+  const outbox = getOutbox();
+  const count = outbox.length;
+  const badge = document.getElementById('syncOutboxBadge');
+  const countEl = document.getElementById('syncOutboxCount');
+  const badgeLbl = document.getElementById('syncOutboxBadgeLabel');
+  if (countEl) countEl.textContent = count + (count === 1 ? ' operación pendiente' : ' operaciones pendientes');
+  if (badge) badge.className = 'sync-outbox-badge' + (count > 0 ? ' has-pending' : '');
+  if (badgeLbl) badgeLbl.textContent = count > 0 ? count + ' pendientes' : 'Al día';
+
+  const lastSyncEl = document.getElementById('syncLastSyncTime');
+  if (lastSyncEl && syncState.lastSyncAt) {
+    lastSyncEl.textContent = new Date(syncState.lastSyncAt).toLocaleString('es-AR');
+  }
+
+  const userEl = document.getElementById('syncSessionUser');
+  const devEl = document.getElementById('syncSessionDevice');
+  if (userEl) userEl.textContent = syncState.username ? '@' + syncState.username : '';
+  if (devEl) devEl.textContent = SYNC_DEVICE_LABEL;
+
+  const recBox = document.getElementById('syncRecoveryBox');
+  const recTitle = document.getElementById('syncRecoveryTitle');
+  const recOps = getRecoveryOps();
+  if (recBox) {
+    recBox.style.display = recOps.length > 0 ? 'block' : 'none';
+    if (recTitle && recOps.length > 0) {
+      recTitle.textContent = `${recOps.length} operación(es) de turno archivado pendientes de recuperación`;
+    }
+  }
+
+  // Estado general
+  if (!syncState.refreshToken) {
+    setSyncStatus('off', 'Sin conexión');
+  } else if (count > 0) {
+    setSyncStatus('pend', 'Pendiente');
+  } else if (syncState.accessToken) {
+    setSyncStatus('ok', 'Sincronizado');
+  }
+}
+
+function openSyncModal() {
+  document.getElementById('syncModal').classList.add('active');
+  if (syncState.accessToken) {
+    showSyncSessionPanel();
+  } else if (syncState.refreshToken) {
+    // Intentar renovar silenciosamente
+    refreshAccessToken().then(ok => {
+      if (ok) showSyncSessionPanel();
+      else showSyncLoginPanel();
+    });
+  } else {
+    showSyncLoginPanel();
+  }
+}
+
+function closeSyncModal() {
+  document.getElementById('syncModal').classList.remove('active');
+}
+
+function showSyncLoginPanel() {
+  document.getElementById('syncPanelLogin').classList.add('active');
+  document.getElementById('syncPanelSession').classList.remove('active');
+  initSyncTurnstileWidget();
+}
+
+function showSyncSessionPanel() {
+  document.getElementById('syncPanelSession').classList.add('active');
+  document.getElementById('syncPanelLogin').classList.remove('active');
+  loadSyncSessions();
+  updateSyncUI();
+}
+
+// ── Inicialización al cargar la app ─────────────────────────────────────────
+(function initSync() {
+  updateSyncUI();
+  if (syncState.refreshToken) {
+    refreshAccessToken().then(ok => {
+      if (ok) {
+        setSyncStatus('ok', 'Conectado');
+        setTimeout(() => syncNow(), 1500);
+      } else {
+        setSyncStatus('err', 'Sesión expirada');
+      }
+    });
+  }
+
+  // Polling cada 30 segundos únicamente mientras la app está visible y con sesión activa
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && syncState.accessToken && navigator.onLine) {
+      syncNow();
+    }
+  }, 30 * 1000);
+
+  // Sincronización inmediata al recuperar conexión
+  window.addEventListener('online', () => {
+    if (syncState.accessToken || syncState.refreshToken) {
+      resetSyncBackoff();
+      syncNow();
+    }
+  });
+
+  // Sincronización inmediata al volver a primer plano
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && (syncState.accessToken || syncState.refreshToken) && navigator.onLine) {
+      syncNow();
+    }
+  });
+})();
 </script>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     MODAL: SINCRONIZACIÓN EN LA NUBE
+     ═══════════════════════════════════════════════════════════════════ -->
+<div class="modal" id="syncModal" role="dialog" aria-modal="true" aria-label="Sincronización en la nube" onclick="if(event.target===this)closeSyncModal()">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span class="modal-title"><i class="ti ti-cloud"></i> Sincronización en la nube</span>
+      <button class="modal-close" onclick="closeSyncModal()" aria-label="Cerrar">&times;</button>
+    </div>
+
+    <!-- Panel: sin sesión -->
+    <div id="syncPanelLogin" class="sync-panel active">
+      <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
+        Iniciá sesión con la cuenta de Google propietaria para sincronizar tus datos entre todos tus dispositivos.
+      </p>
+      <div id="syncTurnstileWidget" style="margin-bottom:14px;display:flex;justify-content:center;"></div>
+      <div id="syncLoginError" style="display:none;color:#ef4444;font-size:12px;margin-bottom:12px;"></div>
+      <button class="btn btn-primary btn-full" id="googleSignInBtn" onclick="startGoogleSignIn()" style="gap:10px;">
+        <i class="ti ti-brand-google"></i> Continuar con Google
+      </button>
+      <div id="googleGsiContainer" style="display:none;justify-content:center;margin-top:12px;"></div>
+      <div style="margin-top:14px;text-align:center;font-size:12px;color:var(--text-secondary)">
+        Acceso exclusivo para la cuenta propietaria configurada mediante <code>/auth/bootstrap</code>.<br>No existe registro público.
+      </div>
+    </div>
+
+    <!-- Panel: sesión activa -->
+    <div id="syncPanelSession" class="sync-panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <div>
+          <div style="font-weight:600;font-size:14px" id="syncSessionUser"></div>
+          <div style="font-size:12px;color:var(--text-secondary)" id="syncSessionDevice"></div>
+        </div>
+        <button class="btn btn-secondary" onclick="syncLogout()" style="padding:8px 14px;font-size:13px;">
+          <i class="ti ti-logout"></i> Cerrar sesión
+        </button>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-bottom:16px;">
+        <button class="btn btn-primary" style="flex:1" onclick="syncNow()"><i class="ti ti-refresh"></i> Sincronizar</button>
+        <button class="btn btn-secondary" style="flex:1" onclick="syncPull()"><i class="ti ti-download"></i> Descargar</button>
+      </div>
+
+      <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;font-weight:600;">DISPOSITIVOS ACTIVOS</div>
+      <div id="syncSessionsList" style="max-height:220px;overflow-y:auto;">
+        <div style="text-align:center;padding:20px;color:var(--text-secondary);font-size:13px;">Cargando...</div>
+      </div>
+
+      <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
+        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:4px;">Última sincronización</div>
+        <div style="font-size:13px;font-weight:600;" id="syncLastSyncTime">Nunca</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
